@@ -43,3 +43,35 @@ test('signed search, compressed driving coordinates and both categories of rest 
   assert.deepEqual((await api('/api/stops',{sw:from,ne:to})).rows.map(q=>q.name),['服务区','停车区'])
   await assert.rejects(()=>api('/api/search',{q:'拒绝'}),/121/)
 })
+
+test('one 250 km plan uses only three initial upstream calls across concurrent clients, then hits cache',async t=>{
+  const {demo,along}=await import('../src/trip.js')
+  const calls=[]
+  t.mock.method(globalThis,'fetch',async url=>{
+    const u=new URL(url)
+    calls.push(u.pathname)
+    if(u.pathname.includes('driving'))return Response.json({status:0,result:{routes:[{polyline:[26,119,-1500000,-1000000]}]}})
+    assert.match(u.searchParams.get('boundary'),/^along\(/)
+    return Response.json({status:0,count:300,data:Array(20).fill({title:'测试服务区',location:{lat:26,lng:119}})})
+  })
+  async function client(){
+    await api('/api/drive',{from:demo.pts[0],to:demo.pts.at(-1)})
+    const result=await api('/api/stops',{path:along(demo)})
+    assert.equal(result.partial,true)
+    assert.equal(result.more.length,2)
+  }
+  await Promise.all([client(),client(),client()])
+  await client()
+  assert.equal(calls.length,3)
+  const usage=await api('/api/usage')
+  assert.ok(usage.hits>=9)
+})
+test('quota error stops pagination, second category and retries for that service',async t=>{
+  let calls=0
+  t.mock.method(globalThis,'fetch',async()=>{calls++;return Response.json({status:121})})
+  for(let i=0;i<4;i++){
+    await assert.rejects(()=>api('/api/stops',{path:[{lat:26,lng:119},{lat:25+i/10,lng:119}]}),/121/)
+  }
+  assert.equal(calls,1)
+  assert.ok((await api('/api/usage')).prevented>=3)
+})

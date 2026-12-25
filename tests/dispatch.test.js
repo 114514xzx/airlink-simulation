@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {blank,defaults,tick,start,speedFor,airSpeed,trafficZone,toLL,onRoad} from '../src/engine.js'
 import {scan,report} from '../src/vision.js'
-import {plan,mission,driveTrip,demo,candidates,section,localPlaces,geometry,boxes} from '../src/trip.js'
+import {plan,mission,driveTrip,demo,candidates,section,localPlaces,geometry,along} from '../src/trip.js'
 
 test('calibrated panorama tracks speed and extent at different flows',()=>{
   for(const flow of [650,1300,1600,1850,2300]){
@@ -46,7 +46,8 @@ test('corridor is reversible, snaps to segments and keeps ordered, deduplicated 
   assert.equal(back.stops[0].name,demo.stops.at(-1).name)
   const g=geometry([[110,25],[111,25]])
   assert.ok(Math.abs(g.snap({lat:25,lng:110.5}).m-g.length/2)<.01)
-  assert.equal(boxes(g).length,2)
+  assert.equal(along(g).length,2)
+  assert.ok(along(demo).length<=56)
   const here={...g.at(5000),name:'甲服务区'}
   assert.equal(candidates(g,[here,here,{...here,lat:24},{...here,name:'甲服务区便利店'}]).length,1)
 })
@@ -74,4 +75,19 @@ test('fog on long trip prevents takeoff, weather changes recall drones',()=>{
     assert.equal(!!s.report,first==='clear')
     assert.ok(s.drones.every(d=>d.mode==='aboard'))
   }
+})
+
+test('manual dispatch waits for both release actions on a custom route',()=>{
+  const s=mission(plan()),p={...defaults,auto:false}
+  s.running=true
+  for(let i=0;i<1500&&!s.pending;i++)driveTrip(s,.025,p)
+  assert.equal(s.phase,'detect')
+  assert.equal(s.drones[0].mode,'aboard')
+  s.manual=true;driveTrip(s,.025,p)
+  assert.equal(s.phase,'scout')
+  for(let i=0;i<1500&&!s.pending;i++)driveTrip(s,.025,p)
+  assert.equal(s.phase,'release')
+  assert.equal(s.drones[1].mode,'aboard')
+  s.manual=true;driveTrip(s,.025,p)
+  assert.equal(s.drones[1].mode,'rise')
 })

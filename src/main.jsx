@@ -1,4 +1,6 @@
-import RouteLab from './RouteLab'
+import RouteEditor from './RouteEditor'
+import {mission,driveTrip,plan,demo as planGeo,tripUnit,tripTask,tripLabel,km,gap,toWgs} from './trip'
+import {createMap,online} from './routeMap'
 import {Dispatch,Atmosphere} from './Dispatch'
 import {holdReason} from './vision'
 import React,{useState,useRef,useEffect} from 'react'
@@ -24,7 +26,7 @@ const pics=[truck,u1,u2,u3],trafficNames=['畅通','缓行','拥堵'],trafficCol
 const tabs=[['main','协同仿真',MapPinned],['traffic','交通路况',Route],['wind','低空风场',Wind]]
 const layerNames={traffic:'交通流量',flights:'飞行航线',wind:'风场粒子',labels:'地形标注'}
 function rangeToRecovery(s,d){
-  const meters=distance(position(s,d),d.toService?serviceBay:truckPosition(s))*METERS
+  const meters=s.trip?gap(d.xy,d.toService?d.aim:s.truck):distance(position(s,d),d.toService?serviceBay:truckPosition(s))*METERS
   return meters>=1000?(meters/1000).toFixed(2)+' km':Math.round(meters)+' m'
 }
 const units=['G70 福银高速','前方路况巡查','汤院村 · 物资配送','梧桐下村 · 物资配送']
@@ -86,16 +88,18 @@ function Params({p,s,update,reset,tab}){
       <Switch aria-label="自动调度" checked={p.auto} onChange={auto=>{update({auto});toast(auto?'已开启自动调度':'已切换至手动确认',{id:'dispatch'})}}/></div>
   </Panel>
 }
+const unitStatus=(s,i)=>(s.trip&&tripLabel(s,i))||(i?modeLabel(s.drones[i-1]):truckLabel(s))
+const taskName=(s,i)=>s.trip?tripTask(s,i):units[i]
 function Fleet({s,open,order,setOrder}){
   const reduced=useReducedMotion()
   return <Panel className="fleet"><div className="title"><h2><Drone/>车机编队</h2><span className="count">1 车 <i/> 3 机</span></div>
     <FleetOrder order={order} setOrder={setOrder}>
     {names.map((id,i)=>{
-      const d=s.drones[i-1],status=i?modeLabel(d):truckLabel(s)
+      const d=s.drones[i-1],status=unitStatus(s,i)
       const busy=i&&d.mode!=='aboard'
-      let detail=units[i]
-      if(!i&&s.phase!=='ready')detail=parked(s)?'竹岐服务区 · 停妥':Math.round(s.truckSpeed)+' km/h · '+(s.lane?'场内':'G70')
-      if(busy)detail=d.mode==='standby'?'竹岐服务区':d.mode==='return'?(d.toService?'距服务区 ':'距货车 ')+rangeToRecovery(s,d):d.speed.toFixed(1)+' m/s · '+(i===1?'巡查':stops[i-2].name)
+      let detail=taskName(s,i)
+      if(!i&&!s.trip&&s.phase!=='ready')detail=parked(s)?'竹岐服务区 · 停妥':Math.round(s.truckSpeed)+' km/h · '+(s.lane?'场内' :'G70')
+      if(busy)detail=d.mode==='standby'?'竹岐服务区':d.mode==='return'?(d.toService?'距服务区 ':'距货车 ')+rangeToRecovery(s,d):d.speed.toFixed(1)+' m/s · '+(i===1?'巡查':s.trip?d.task:stops[i-2].name)
       return <motion.button type="button" whileHover={{x:2}} whileTap={{scale:.97}} className="vehicle" key={id} onClick={()=>open(i)}>
         <img src={pics[i]} alt=""/>
         <div className="vinfo"><b>{id} <span>{jobs[i]}</span></b><small>{detail}</small></div>
@@ -109,12 +113,12 @@ function RoadPanel({s,p,update}){
   const lv=level(p.flow)
   return <Panel className="extra traffic-extra">
     <div className="title"><h2><Route/>路段模拟</h2><span style={{color:trafficColors[lv]}}>{trafficNames[lv]}</span></div>
-    <p>G70 福银高速 · 闽江沿线</p>
+    <p>{s.trip?'拥堵区间　'+km(s.trip.a)+' — '+km(s.trip.b) :'G70 福银高速 · 闽江沿线'}</p>
     <div className="readout">路段车速 <b><Count value={speedFor(p.flow)}/> <small>km/h</small></b></div>
     <SpeedCurve flow={p.flow} color={trafficColors[lv]} onChange={flow=>update({flow})}/>
     <Segmented aria-label="模拟路况" value={lv} onChange={i=>update({flow:[650,1300,1850][i]})} options={trafficNames.map((label,value)=>({label,value}))}/>
-    <div className="field"><label>监测路段</label><Select className="section-select" aria-label="监测路段" value={p.point} disabled={!['ready','end'].includes(s.phase)} onChange={point=>update({point})}
-      options={['南下村附近','大目埕村附近','源口村附近'].map((label,i)=>({label,value:[626,680,749][i]}))}/></div>
+    {!s.trip&&<div className="field"><label>监测路段</label><Select className="section-select" aria-label="监测路段" value={p.point} disabled={!['ready','end'].includes(s.phase)} onChange={point=>update({point})}
+      options={['南下村附近','大目埕村附近','源口村附近'].map((label,i)=>({label,value:[626,680,749][i]}))}/></div>}
     <p className="explain">{!['ready','end'].includes(s.phase)?'本轮监测位置已锁定，可随时调整车流。':'车流达到 1,600 辆/h 时，触发拥堵识别。'}</p>
   </Panel>
 }
@@ -128,7 +132,8 @@ function WindPanel({s,p,update}){
     const timeout=setTimeout(()=>controller.abort('timeout'),7500)
     setLoading(true)
     try{
-      const [lat,lng]=toLL(onRoad(p.point))
+      const q=s.trip&&toWgs(s.trip.g.at(s.trip.b))
+      const [lat,lng]=q?[q.lat,q.lng]:toLL(onRoad(p.point))
       const url='https://api.open-meteo.com/v1/forecast?latitude='+lat.toFixed(4)+'&longitude='+lng.toFixed(4)+'&current=wind_speed_10m,wind_direction_10m&wind_speed_unit=ms&timezone=Asia%2FShanghai'
       const response=await fetch(url,{signal:controller.signal})
       if(!response.ok)throw new Error('weather')
@@ -149,7 +154,7 @@ function WindPanel({s,p,update}){
       <div><b>{p.wind?bearing(p.dir)+'风 · '+p.dir+'°':'静风'}</b><p>{p.weather||'模拟来风方向'}</p></div>
       <Tooltip title="联网读取监测路段附近的 Open-Meteo 10 米模型风，保留一位小数"><Button className="weather" size="small" loading={loading} icon={<CloudDownload size={15}/>} onClick={getWeather}>当地风况</Button></Tooltip></div>
     <Segmented aria-label="模拟风力" value={p.wind===0?0:p.wind>=10?2:1} onChange={v=>update({wind:[0,4.5,12][v]})} options={['静风','常风','强风'].map((label,value)=>({label,value}))}/>
-    <div>{stops.map((st,i)=><div key={st.name} className="wind-item">{st.name} · 去程初始地速<b>{airSpeed(truckPosition(s),flightPath(truckPosition(s),i+1,p).points[1],p,false).toFixed(1)} m/s</b></div>)}</div>
+    <div>{s.trip?<div className="wind-item">模拟静风基准空速<b>巡查 19 · 配送 16 m/s</b></div>:stops.map((st,i)=><div key={st.name} className="wind-item">{st.name} · 去程初始地速<b>{airSpeed(truckPosition(s),flightPath(truckPosition(s),i+1,p).points[1],p,false).toFixed(1)} m/s</b></div>)}</div>
     <small>{p.weather?<><a target="_blank" rel="noreferrer" href="https://open-meteo.com/">Open-Meteo</a> · 监测路段附近 10 米模型风</>:'风速达到 10 m/s 时暂停放飞。此值仅用于演示。'}</small>
   </Panel>
 }
@@ -180,10 +185,11 @@ function Playback({s,p,toggle,replay,update,release}){
 function MapUI({update,routes,s,p,open,engine,nodes,layers,setLayers,tab,change}){
   const grade=level(p.flow)
   const ref=id=>el=>nodes.current[id]=el
-  const options=['全局视野','运输货车','拥堵监测点',...stops.map(a=>a.name)]
-  const points=[null,truckPosition(s),...targets(p)]
+  const t=s.trip
+  const options=t?['全局视野','跟随货车','拥堵前端',...t.drops.map(q=>q.name)]:['全局视野','运输货车','拥堵监测点',...stops.map(a=>a.name)]
+  const points=t?[null,s.truck,t.g.at(t.b),...t.drops]:[null,truckPosition(s),...targets(p)]
   const layerBox=<div className="layers">
-    <Segmented aria-label="底图" value={+layers.street} options={[{value:0,label:'山地地形'},{value:1,label:'在线街道'}]} onChange={v=>{engine.current.setBase(!!v);setLayers({...layers,street:!!v})}}/>
+    {!t&&<Segmented aria-label="底图" value={+layers.street} options={[{value:0,label:'山地地形'},{value:1,label:'在线街道'}]} onChange={v=>{engine.current.setBase(!!v);setLayers({...layers,street:!!v})}}/>}
     {Object.entries(layerNames).map(([id,text])=><div className="field" key={id}>{text}
       <Switch aria-label={text} disabled={id===tab} checked={id===tab||layers[id]} onChange={v=>setLayers({...layers,[id]:v})}/>
     </div>)}
@@ -191,14 +197,14 @@ function MapUI({update,routes,s,p,open,engine,nodes,layers,setLayers,tab,change}
   return <>
     <div className="map-ui">
       <div className="map-top">
-        <Dropdown items={options.map((label,value)=>({label,value}))} onChange={i=>i?engine.current.locate(points[i],true):engine.current.reset(true)}>
-          <Button className="glass place" icon={<MapPin size={18}/>}>福州 · 闽江沿线 <ChevronDown size={15}/></Button>
+        <Dropdown items={options.map((label,value)=>({label,value}))} onChange={i=>t&&i===1?engine.current.follow(true):i?engine.current.locate(points[i],true):engine.current.reset(true)}>
+          <Button className="glass place" icon={<MapPin size={18}/>}>{t?km(t.g.length)+' · 全线':'福州 · 闽江沿线'} <ChevronDown size={15}/></Button>
         </Dropdown>
         <Popover content={layerBox}>
           <Button className="glass layer-btn" icon={<Layers size={18}/>} aria-label="地图图层"><span>图层</span></Button>
         </Popover>
         <Button className="glass" icon={<Route size={17}/>} onClick={routes}>路线规划</Button>
-        <Dispatch {...{p,s,update}} locate={()=>engine.current.locate(targets(p)[0],true)}/>
+        <Dispatch {...{p,s,update}} locate={()=>engine.current.locate(points[2],true)}/>
       </div>
       <div className="compass"  title="地图正北"><b>N</b><svg viewBox="0 0 36 48" aria-hidden="true"><path d="m18 1 11 28-11-6-11 6z" fill="#eef8ff"/><path d="m18 47 11-18-11-6-11 6z" fill="#647c91"/></svg></div>
       <div className="zoom glass"><IconBtn title="放大地图" icon={Plus} onClick={()=>engine.current.zoom(1)}/><IconBtn title="缩小地图" icon={Minus} onClick={()=>engine.current.zoom(-1)}/>
@@ -207,9 +213,9 @@ function MapUI({update,routes,s,p,open,engine,nodes,layers,setLayers,tab,change}
         {trafficNames.map((l,i)=><span key={l}><i style={{background:trafficColors[i]}}/>{l}</span>)}<em/>
         <span><u/>巡查航线</span><span><u/>配送航线</span>
       </div>
-      <motion.button whileHover={{opacity:.8}} whileTap={{scale:.98}} className="attrib" onClick={()=>open('sources')}>© OpenStreetMap · OpenFreeMap · © OpenMapTiles{layers.street?'':' · USGS'}</motion.button>
+      {!t&&<motion.button whileHover={{opacity:.8}} whileTap={{scale:.98}} className="attrib" onClick={()=>open('sources')}>© OpenStreetMap · OpenFreeMap · © OpenMapTiles{layers.street?'':' · USGS'}</motion.button>}
     </div>
-    <div className="markers">
+    {!t&&<div className="markers">
       {stops.map(({name},i)=>{
         const drone=s.drones[i+1],sent=drone.done
         const near=drone.mode==='work'||drone.mode==='out'&&drone.t>.72||
@@ -232,15 +238,15 @@ function MapUI({update,routes,s,p,open,engine,nodes,layers,setLayers,tab,change}
       {s.drones.map((d,i)=><div className="pin" key={i} ref={ref('d'+i)} style={{'--accent':colors[i+1]}}>
         <Button type="text" className="flying" onClick={()=>open(i+1)}><img src={pics[i+1]} alt=""/><span>{names[i+1]}</span></Button>
       </div>)}
-    </div>
+    </div>}
   </>
 }
 
 function Details({open,close,s,p,engine}){
   const idx=typeof open==='number'?open:-1
   const d=s.drones[idx-1]
-  const pt=d?position(s,d):truckPosition(s)
-  const [lat,lng]=toLL(pt)
+  const pt=s.trip?tripUnit(s,Math.max(idx,0)):d?position(s,d):truckPosition(s)
+  const [lat,lng]=s.trip?[pt.lat,pt.lng]:toLL(pt)
   return <>
     <Dialog drawer title="任务日志" open={open==='log'} close={close}>
       {s.logs.length?<ol className="timeline">{s.logs.map((l,i)=>
@@ -252,9 +258,9 @@ function Details({open,close,s,p,engine}){
       {idx!==-1&&<div className="vehicle-detail">
         <img src={pics[idx]} alt={jobs[idx]}/>
         <h2>{names[idx]} · {jobs[idx]}</h2>
-        <div>当前状态<b>{idx?modeLabel(d):truckLabel(s)}</b></div>
-        <div>任务<b>{idx===0&&s.service?'G70 · 竹岐服务区':units[idx]}</b></div>
-        {s.phase!=='ready'&&s.phase!=='end'&&(idx===0||d?.mode!=='aboard')&&<div>回收目标<b>{idx===0?(s.service?'竹岐服务区':'沿 G70 行驶'):d.toService?'竹岐服务区':d.mode==='return'||d.mode==='land'?'随车移动 · T-01':'返航时评估'}</b></div>}
+        <div>当前状态<b>{unitStatus(s,idx)}</b></div>
+        <div>任务<b>{idx===0&&s.service?'G70 · 竹岐服务区':taskName(s,idx)}</b></div>
+        {s.phase!=='ready'&&s.phase!=='end'&&(idx===0||d?.mode!=='aboard')&&<div>回收目标<b>{s.trip?idx===0?'沿规划路线行驶':d.stop?.name||'随车移动 · T-01':idx===0?(s.service?'竹岐服务区':'沿 G70 行驶'):d.toService?'竹岐服务区':d.mode==='return'||d.mode==='land'?'随车移动 · T-01':'返航时评估'}</b></div>}
         {d?.mode==='return'&&<div>{d.toService?'距服务区':'距货车'}<b>{rangeToRecovery(s,d)}</b></div>}
         {d?.mode==='return'&&d.meetTime!=null&&<div>预计追上货车<b>{stamp(Math.max(0,d.meetTime-s.time))} 后</b></div>}
         <div>模拟地速<b>{idx?d.speed.toFixed(1)+' m/s':Math.round(s.truckSpeed)+' km/h'}</b></div>
@@ -267,8 +273,9 @@ function Details({open,close,s,p,engine}){
       <article>
       {open==='help'&&<>
         <h3>货车受阻后，三架无人机如何协作？</h3>
-        <p>点击「开始仿真」，货车沿 G70 行驶。模拟车流达到 1,600 辆/h 时，货车减速跟车，U-01 随车起飞。U-01 巡查确认后，U-02 和 U-03 分别前往汤院村和梧桐下村，完成投送后主动返航。</p>
-        <p>解堵后货车随车流恢复巡航。每架返航机根据风向、风速和货车行驶路线预判会合位置，优先追车。只有来不及在入口前会合的无人机才飞往竹岐服务区。进场前若都能追上，货车继续沿 G70 行驶。服务区入口、车道与机位均为示意。</p>
+        <p>点「路线规划」在当前地图设置起终点并确认，或选择福厦走廊示例。配送点与拥堵区间可直接在地图上选取。编辑完成后使用下方播放条。长线巡航会自动快进，追车失败时使用前方候选停靠点或终点会合。</p>
+        {!s.trip&&<><p>点击「开始仿真」，货车沿 G70 行驶。模拟车流达到 1,600 辆/h 时，货车减速跟车，U-01 随车起飞。U-01 巡查确认后，U-02 和 U-03 分别前往汤院村和梧桐下村，完成投送后主动返航。</p>
+        <p>解堵后货车随车流恢复巡航。每架返航机根据风向、风速和货车行驶路线预判会合位置，优先追车。只有来不及在入口前会合的无人机才飞往竹岐服务区。进场前若都能追上，货车继续沿 G70 行驶。服务区入口、车道与机位均为示意。</p></>}
         <p>巡查期间，点击地图右下角的「3D 巡查」展开模拟机载视角。可切换斜视和俯视，按 Esc 或点「返回地图」收起。巡查结束后自动关闭画面，显示配送航线。道路周边为示意建模，画面随模拟车流变化。</p>
         <p>试着把车流调至畅通，或把风速调至 10 m/s 以上。风速超限时系统暂停起飞并召回在空机组。关闭自动调度可手动确认巡查与配送。</p>
         <p>滚轮缩放、拖动地图，或用左上角菜单定位。时间按演示速度压缩，1× 下 1 秒对应 24 秒模拟时间。重置会恢复初始参数并清空本轮记录。</p>
@@ -281,39 +288,61 @@ function Details({open,close,s,p,engine}){
   </>
 }
 
-function Platform({routes}){
+function Platform(){
   const live=useRef({s:blank(),p:{...defaults},tab:'main',layers:{traffic:true,wind:true,flights:true,labels:true,street:false}})
-  const [s,setS]=useState(()=>snapshot(live.current.s,defaults))
+  const [s,setS]=useState(()=>{
+    if(location.hash==='#route')live.current.s=mission(plan())
+    return snapshot(live.current.s,defaults)
+  })
+  const [editing,edit]=useState(false),[source,setSource]=useState('')
+  const routes=()=>edit(v=>!v)
+  function apply(trip){
+    const old=live.current.s.trip
+    live.current.s=trip?mission(trip):blank()
+    if(old&&trip&&!!old.g.g70===!!trip.g.g70&&old.g!==trip.g)engine.current.fit(trip.g)
+    engine.current.invalidate?.()
+    refresh()
+  }
   const [p,setP]=useState({...defaults})
   const [tab,setTab]=useState('main'),[dialog,open]=useState(null),[layers,setLayerState]=useState(live.current.layers)
   const [order,setOrder]=useState(names)
   const engine=useRef(),nodes=useRef({}),el=useRef(),canvas=useRef()
-  const refresh=()=>setS(snapshot(live.current.s,live.current.p))
+  const refresh=()=>setS(live.current.s.trip?{...live.current.s,drones:live.current.s.drones.map(d=>({...d}))}:snapshot(live.current.s,live.current.p))
   const reduced=useReducedMotion()
   function revealLayer(){
     if(!reduced)canvas.current.animate([{opacity:.48},{opacity:1}],{duration:260,easing:'ease-out'})
   }
   function setLayers(v){
+    engine.current.invalidate?.()
     if(v.street===live.current.layers.street)revealLayer()
     live.current.layers=v;setLayerState(v)
   }
   useEffect(()=>{
-    engine.current=mapEngine(el.current,canvas.current,live,nodes,()=>{
-      toast.info('在线街道暂不可用，已使用内置街道路网')
-    })
+    if(s.trip){
+      setSource('加载地图中')
+      engine.current=createMap(el.current,canvas.current,live,q=>live.current.pick?.(q),setSource,open)
+    }else{
+      engine.current=mapEngine(el.current,canvas.current,live,nodes,()=>{
+        toast.info('在线街道暂不可用，已使用内置街道路网')
+      })
+      if(live.current.layers.street)engine.current.setBase(true)
+    }
+    return ()=>engine.current.destroy()
+  },[!!s.trip,!!s.trip?.g.g70])
+  useEffect(()=>{
     let handle,prev=performance.now(),last=0
     function loop(now){
       const {s,p}=live.current
       let left=Math.min((now-prev)/1000,.12)*p.speed
       prev=now
       if(s.running){
-        while(left>0){const dt=Math.min(left,.025);tick(s,dt,p);left-=dt}
+        while(left>0){const dt=Math.min(left,.025);if(s.trip)driveTrip(s,dt,p);else tick(s,dt,p);left-=dt}
         if(!s.running||now-last>105){last=now;refresh()}
       }
       handle=requestAnimationFrame(loop)
     }
     handle=requestAnimationFrame(loop)
-    return ()=>{cancelAnimationFrame(handle);engine.current.destroy()}
+    return ()=>cancelAnimationFrame(handle)
   },[])
   function update(values){
     const curr=live.current
@@ -321,14 +350,15 @@ function Platform({routes}){
     if(('dir' in values||'wind' in values||'point' in values)&&!values.weather)delete next.weather
     if(values.wind!=null&&curr.s.running&&(next.wind>=limit)!==(curr.p.wind>=limit))
       note(curr.s,next.wind>=limit?'风速达到放飞限制':'风速已降至放飞阈值以下')
-    curr.p=next;setP(next);refresh()
+    curr.p=next;setP(next);engine.current.invalidate?.();refresh()
   }
   function change(key){
+    edit(false);engine.current.invalidate?.()
     if(key!==live.current.tab)revealLayer()
-    live.current.tab=key;setTab(key);engine.current.reset(true)
+    live.current.tab=key;setTab(key);if(!live.current.s.trip)engine.current.reset(true)
   }
   function replay(silent=false){
-    live.current.s=blank();refresh();engine.current.reset(true)
+    apply(live.current.s.trip);engine.current.reset(true)
     if(silent!==true)toast('已回到起点，保留仿真参数',{id:'replay'})
   }
   function reset(){
@@ -337,24 +367,30 @@ function Platform({routes}){
   function toggle(){
     const m=live.current
     if(m.s.phase==='end')replay(true)
-    if(m.s.phase==='ready'){start(m.s);engine.current.reset(true)}
+    edit(false)
+    if(m.s.phase==='ready'){
+      if(m.s.trip){
+        m.s.phase='drive';m.s.running=true;note(m.s,'T-01 出发 · 巡航路段自动快进');engine.current.follow(true)
+      }else{start(m.s);engine.current.reset(true)}
+    }
     else m.s.running=!m.s.running
     refresh()
   }
   function release(){live.current.s.manual=true;live.current.s.running=true;refresh()}
   useEffect(()=>{
-    if(s.phase==='deliver'){
+    if(!s.trip&&s.phase==='deliver'){
       if(live.current.tab!=='main')change('main')
       else engine.current.reset(true)
     }
   },[s.phase])
-  return <div className={layers.street?"shell street":"shell"}>
+  return <div className={'shell'+(s.trip?' trip-map'+(source==='腾讯地图'?' street':''):layers.street?' street':'')}>
     <Symbols/>
     <Toaster theme="dark" position="top-center" offset={74} duration={2100} visibleToasts={2} toastOptions={{className:'air-toast'}}/>
     <Header {...{tab,open,change}}/>
     <main>
       <div className={"world layer-"+tab}>
-        <div className="leaf" ref={el} aria-label="福州市闽江沿线交互地图"/>
+        <div key={s.trip?'geo':'local'} className={s.trip?'geo':'leaf'} ref={el} aria-label={s.trip?'路线地图':'福州市闽江沿线交互地图'}/>
+        {s.trip&&<button className="trip-source" onClick={()=>open('sources')}>{source}{s.trip.g===planGeo||s.trip.g.local||s.trip.g.osm?' · © OpenStreetMap · OSRM':''}</button>}
         <canvas ref={canvas} aria-hidden="true"/>
         <div className="usable"/>
         <Atmosphere sky={p.sky}/>
@@ -363,6 +399,7 @@ function Platform({routes}){
         <AnimatePresence>{s.phase==='scout'&&<ScoutView key="scout" {...{live,s,p}}/>}</AnimatePresence>
       </div>
       <aside>
+        {editing?<RouteEditor {...{s,p,live,engine,apply,source}} close={()=>edit(false)}/>:<>
         <Params {...{s,p,tab,update,reset}}/>
         <div className="module" role="tabpanel" id="module" aria-labelledby={'tab-'+tab}>
           <AnimatePresence mode="wait" initial={false}>
@@ -371,18 +408,10 @@ function Platform({routes}){
             </motion.div>
           </AnimatePresence>
         </div>
+        </>}
       </aside>
       <Details open={dialog} close={()=>open(null)} {...{s,p,engine}}/>
     </main>
   </div>
 }
-function App(){
-  const [route,setRoute]=useState(location.hash==='#route'||(!location.hash&&location.hostname==='127.0.0.1'&&location.port!=='5173'))
-  useEffect(()=>{
-    const changed=()=>setRoute(location.hash==='#route')
-    window.addEventListener('hashchange',changed)
-    return ()=>window.removeEventListener('hashchange',changed)
-  },[])
-  return route?<RouteLab back={()=>location.hash='local'}/>:<Platform routes={()=>location.hash='route'}/>
-}
-createRoot(document.getElementById('root')).render(<MotionConfig reducedMotion="user"><App/></MotionConfig>)
+createRoot(document.getElementById('root')).render(<MotionConfig reducedMotion="user"><Platform/></MotionConfig>)

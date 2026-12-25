@@ -1,3 +1,4 @@
+import {fromWgs,toWgs} from './trip'
 import L from 'leaflet'
 import ground from '../assets/terrain.webp'
 import {streetLayer,streetPlaces} from './streets'
@@ -20,6 +21,7 @@ const nearLabels=[...labels,...streetPlaces.filter(([name])=>!labels.some(([id])
 export function mapEngine(el,canvas,live,refs,fail){
   const map=L.map(el,{zoomControl:false,attributionControl:false,zoomSnap:0,zoomDelta:.45,zoomAnimation:false,
     maxZoom:16,scrollWheelZoom:true,wheelPxPerZoomLevel:125,keyboardPanDelta:95,maxBoundsViscosity:1})
+  map.on('click',e=>live.current.pick?.(fromWgs(e.latlng.lat,e.latlng.lng)))
   const bounds=L.latLngBounds(toLL([96,384]),toLL([1152,1152]))
   L.imageOverlay(ground,bounds,{pane:'tilePane',zIndex:0}).addTo(map)
   const online=streetLayer(bounds,fail)
@@ -338,7 +340,7 @@ export function mapEngine(el,canvas,live,refs,fail){
     })
   }
   frame=requestAnimationFrame(animate)
-  return {destroy(){cancelAnimationFrame(frame);clearTimeout(timer);ro.disconnect();el.removeEventListener('wheel',stopFollow);map.remove()},reset,locate,setBase,
+  return {focus(q,z=14){const p=toWgs(q);follow=false;map.flyTo([p.lat,p.lng],z,{duration:.35})},destroy(){cancelAnimationFrame(frame);clearTimeout(timer);ro.disconnect();el.removeEventListener('wheel',stopFollow);map.remove()},reset,locate,setBase,
     zoom(by){
       nextPan=performance.now()+450
       const anchor=L.point(screen/2,vh/2+head)

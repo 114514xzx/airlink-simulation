@@ -1,5 +1,7 @@
 import L from 'leaflet'
-import {point,demo} from './trip'
+import {point,demo,toWgs,fromWgs} from './trip'
+import {toLL} from './engine'
+import ground from '../assets/terrain.webp'
 import truck from '../assets/truck.png'
 import scout from '../assets/u1.png'
 import drone from '../assets/u2.png'
@@ -9,13 +11,17 @@ export const online=location.protocol==='http:'&&location.hostname==='127.0.0.1'
 const cache=new Map()
 export async function api(name,body={}){
   const id=name+JSON.stringify(body)
-  if(cache.has(id))return cache.get(id)
+  if(cache.get(id)?.until>Date.now())return cache.get(id).result
   const result=await fetch('/api/'+name,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json()).catch(()=>{throw Error('请双击「启动腾讯地图.cmd」开启在线服务')})
   if(result.error)throw Error(result.error.includes('121')?'腾讯今日配额已用尽（121）':result.error)
-  if(name!=='map')cache.set(id,result)
+  if(name!=='map'&&name!=='usage')cache.set(id,{until:Date.now()+1800000,result})
   return result
 }
-async function sdk(){
+let loading
+function sdk(){
+  return loading??=loadSDK().catch(e=>{loading=null;throw e})
+}
+async function loadSDK(){
   if(!online)return null
   if(window.TMap?.Map)return window.TMap
   const {key}=await api('map')
@@ -30,42 +36,62 @@ async function sdk(){
 }
 const ll=q=>[q.lat,q.lng]
 const icons=[truck,scout,drone,droneB].map(url=>{const img=new Image();img.src=url;return img})
-export function createMap(el,canvas,live,click,status){
+export function createMap(el,canvas,live,click,status,open){
   let map,qq,frame,dirty=true,track=false,disposed=false,project,last,context,route,path,jam,clip
+  const terrain=live.current.s.trip.g.g70
+  const stop=()=>{track=false}
+  el.addEventListener('wheel',stop)
+  el.addEventListener('pointerdown',stop)
   const invalidate=()=>{dirty=true}
   const size=()=>[el.clientWidth,el.clientHeight]
   const tp=q=>new qq.LatLng(q.lat,q.lng)
   function view(q,z){
     if(!map)return
+    if(terrain)q=toWgs(q)
+    const right=el.clientWidth-el.parentElement.querySelector('.usable').clientWidth
+    q={...q,lng:q.lng+right*.5*360/(256*2**z)}
     if(qq){map.setCenter(tp(q));map.setZoom(z)}
     else map.setView(ll(q),z,{animate:false})
     dirty=true
   }
   function fit(g){
+    track=false
     if(!g||!map)return
     const lng=g.pts.map(q=>q.lng),lat=g.pts.map(q=>q.lat)
-    const [w,h]=size(),east=Math.max(...lng),west=Math.min(...lng),south=Math.min(...lat),north=Math.max(...lat)
-    const zoom=Math.min(16,Math.log2(360/256*Math.min((w-180)/(east-west||.001),(h-270)*Math.cos(north*Math.PI/180)/(north-south||.001))))
-    view({lat:(north+south)/2-(north-south)*36/Math.max(100,h-270),lng:(east+west)/2},Math.max(3,zoom))
+    const w=el.parentElement.querySelector('.usable').clientWidth,h=el.clientHeight,east=Math.max(...lng),west=Math.min(...lng),south=Math.min(...lat),north=Math.max(...lat)
+    const zoom=Math.min(16,Math.log2(360/256*Math.min((w-180)/(east-west||.001),(h-345)*Math.cos(north*Math.PI/180)/(north-south||.001))))
+    view({lat:(north+south)/2-(north-south)*4/Math.max(100,h-345),lng:(east+west)/2},Math.max(3,zoom))
   }
   function leaflet(){
     qq=null
     el.replaceChildren()
     map=L.map(el,{attributionControl:false,zoomControl:false,zoomSnap:.1,zoomAnimation:false,minZoom:4,maxZoom:18})
-    map.on('click',e=>click(e.latlng));map.on('move zoom resize',invalidate)
-    project=q=>map.latLngToContainerPoint(ll(q))
+    if(terrain)L.imageOverlay(ground,L.latLngBounds(toLL([96,384]),toLL([1152,1152]))).addTo(map)
+    map.on('click',e=>pick(terrain?fromWgs(e.latlng.lat,e.latlng.lng):e.latlng));map.on('move zoom resize',invalidate)
+    project=q=>map.latLngToContainerPoint(ll(terrain?toWgs(q):q))
+  }
+  function pick(q){
+    const {s}=live.current
+    if(live.current.pick){click(q);return}
+    const target=project(q)
+    const units=[s.truck,...s.drones.map(d=>d.mode==='aboard'?null:d.xy)]
+    for(let i=units.length-1;i>=0;i--){
+      if(!units[i])continue
+      const pos=project(units[i])
+      if(Math.hypot(pos.x-target.x,pos.y-target.y)<26){open(i);break}
+    }
   }
   async function init(){
     try{
-      qq=await sdk()
+      qq=terrain?null:await sdk()
       if(disposed)return
       if(qq){
         map=new qq.Map(el,{center:tp(demo.at(0)),zoom:8,viewMode:'2D',showControl:false})
         project=q=>map.projectToContainer(tp(q))
-        map.on('click',e=>click(point([e.latLng.getLng(),e.latLng.getLat()])))
+        map.on('click',e=>pick(point([e.latLng.getLng(),e.latLng.getLat()])))
         for(const ev of ['center_changed','zoom_changed','bounds_changed','tilesloaded'])map.on(ev,invalidate)
         status('腾讯地图')
-      }else{leaflet();status('离线路网示意')}
+      }else{leaflet();status(terrain?'闽江沿线地形 · © OpenStreetMap · USGS':'离线路网示意')}
     }catch(e){
       if(disposed)return
       leaflet();status((e.message||'腾讯底图不可用')+' · 线路示意')
@@ -77,12 +103,17 @@ export function createMap(el,canvas,live,click,status){
   ro.observe(el)
   function draw(now){
     frame=requestAnimationFrame(draw)
-    const {s,p,first}=live.current
+    const {s,p,first,tab,layers}=live.current
+    if(!s.trip)return
     const {g,a,b,drops}=s.trip
     if(track&&s.running&&now-(last||0)>380){
-      last=now;view(s.truck||g.at(0),s.phase==='scout'||s.phase==='deliver'?12:11)
+      const pt=project(s.truck),w=el.parentElement.querySelector('.usable').clientWidth,h=el.clientHeight
+      const z=s.phase==='scout'||s.phase==='deliver'?12:terrain?12:10
+      if(!last||Math.abs(z-map.getZoom())>.1||pt.x<w*.23||pt.x>w*.77||pt.y<h*.28||pt.y>h*.72)view(s.truck,z)
+      last=now
     }
-    if(!dirty&&!s.running&&context===s&&route===s.trip&&clip===first)return
+    const windy=(layers.wind||tab==='wind')&&p.wind>0
+    if(!windy&&!dirty&&!s.running&&context===s&&route===s.trip&&clip===first)return
     context=s;clip=first
     const [w,h]=size(),ratio=Math.min(2,devicePixelRatio)
     const c=canvas.getContext('2d')
@@ -100,15 +131,27 @@ export function createMap(el,canvas,live,click,status){
       points.forEach(({x,y},i)=>i?c.lineTo(x,y):c.moveTo(x,y))
       c.strokeStyle=color;c.lineWidth=width;c.stroke();c.setLineDash([])
     }
-    if(!qq&&g!==demo)stroke(demo.pts.map(project),'#556a7a',3)
+    if(!qq&&!terrain&&g!==demo)stroke(demo.pts.map(project),'#556a7a',3)
     stroke(path,'#0b364e',8);stroke(path,'#30dec1',4)
-    stroke(jam,'#542f3b',10);stroke(jam,p.flow>=1600?'#ff6857':'#fabe53',6)
+    if(layers.traffic||tab==='traffic'){
+      stroke(jam,'#542f3b',10);stroke(jam,p.flow>=1600?'#ff6857':p.flow>=1000?'#fabe53':'#30dec1',6)
+      stroke(jam,'#ffffffaa',2,[2,18])
+    }
+    if(windy){
+      const rad=p.dir*Math.PI/180,dx=-Math.sin(rad),dy=Math.cos(rad)
+      const n=tab==='wind'?240:65
+      for(let i=0;i<n;i++){
+        const t=now*.005*p.wind+i*31
+        const x=((i*137+dx*t)%w+w)%w,y=((i*177+dy*t)%h+h)%h
+        stroke([{x,y},{x:x+dx*(6+p.wind),y:y+dy*(6+p.wind)}],qq?'#387d9d55':'#a7dcfa55',1.5)
+      }
+    }
     const labels=[]
     function pin(q,color,text,side=1,offset=0){
       const {x,y}=project(q)
       if(x<-20||y<-20||x>w+20||y>h+20)return
       c.beginPath();c.arc(x,y,5,0,Math.PI*2);c.fillStyle=color;c.fill();c.lineWidth=2;c.strokeStyle='#0a2639';c.stroke()
-      if(!text)return
+      if(!text||!layers.labels)return
       c.font='600 12px "Microsoft YaHei", sans-serif'
       const width=c.measureText(text).width+20
       const left=Math.max(4,Math.min(w-width-4,x+(side===1?13:-width-13)))
@@ -126,7 +169,7 @@ export function createMap(el,canvas,live,click,status){
     if(first!=null)pin(g.at(first),'#ffec8a','区间端点',-1)
     drops.forEach((q,i)=>pin(q,'#87e9f9','配送 '+(i+1),-1,i*14-13))
     for(const q of g.stops)pin(g.at(q.m),'#ffe2a4',q.name,1)
-    for(const d of s.drones)if(d.mode!=='aboard'&&d.aim)stroke([project(d.xy),project(d.aim)],['#f79e32','#159789','#5086f2'][d.i],3,[7,7])
+    if(layers.flights)for(const d of s.drones)if(d.mode!=='aboard'&&d.aim)stroke([project(d.xy),project(d.aim)],['#f79e32','#159789','#5086f2'][d.i],3,[7,7])
     function sprite(q,i){
       const {x,y}=project(q),img=icons[i],k=i?46:52
       if(img.naturalWidth){
@@ -135,11 +178,16 @@ export function createMap(el,canvas,live,click,status){
         c.shadowBlur=0
       }
     }
+    if(layers.flights&&s.phase==='ready'){
+      for(const [i,q] of drops.entries())stroke([project(g.at(b)),project(q)],i%2?'#5086f2':'#159789',2,[6,5])
+    }
     sprite(s.truck||g.at(0),0)
     for(const d of s.drones)if(d.mode!=='aboard')sprite(d.xy,d.i+1)
   }
   init()
-  return {fit,focus:(q,z=14)=>view(q,z),zoom:n=>map&&view(qq?point([map.getCenter().getLng(),map.getCenter().getLat()]):map.getCenter(),map.getZoom()+n),
-    follow:v=>{track=v;last=null},invalidate,
-    destroy(){disposed=true;cancelAnimationFrame(frame);ro.disconnect();if(map)qq?map.destroy():map.remove()}}
+  function focus(q,z=14){stop();view(q,z)}
+  return {fit,focus,locate:q=>focus(q),reset:()=>fit(live.current.s.trip.g),
+    zoom:n=>{stop();if(map)map.setZoom(map.getZoom()+n)},
+    follow:v=>{track=v;last=null;if(v&&live.current.s.truck)view(live.current.s.truck,12)},invalidate,
+    destroy(){disposed=true;cancelAnimationFrame(frame);ro.disconnect();el.removeEventListener('wheel',stop);el.removeEventListener('pointerdown',stop);if(map)qq?map.destroy():map.remove()}}
 }

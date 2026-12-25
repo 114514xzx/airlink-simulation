@@ -1,53 +1,34 @@
-.lab{display:grid;grid-template-columns:1fr clamp(335px,26vw,410px);height:100dvh;--right:20px;--bottom:142px;--header:63px;background:#0a1725;color:#f4faff;font-size:14px}
-.atlas{position:relative;overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at center,#203d4f,#091928)}
-.geo,.atlas>canvas{position:absolute;inset:0;width:100%;height:100%}
-.geo{z-index:0}
-.geo.leaflet-container{background:linear-gradient(#bedcff0a 1px,transparent 1px),linear-gradient(90deg,#bedcff0a 1px,transparent 1px);background-size:44px 44px}
-.picking .geo,.picking .geo canvas{cursor:crosshair!important}
-.atlas>canvas{z-index:1;pointer-events:none}
-.lab-top,.lab-tools,.lab-play{position:absolute;z-index:4;display:flex;gap:10px}
-.lab-top{top:20px;left:20px}
-.lab-top .glass,.lab-play,.lab-tools{background:linear-gradient(115deg,#152c42e8,#0a1d2fde);border:1px solid #d1efff36;backdrop-filter:blur(22px) saturate(150%);box-shadow:0 8px 28px #05162138,inset 0 1px 0 #fff2;border-radius:17px}
-.lab-top .glass{height:42px;padding:0 16px;border-radius:24px}
-.shell.lab .lab-top .glass:hover{background-color:#19465c}
-.lab-tools{flex-direction:column;gap:1px;left:20px;top:43%;padding:3px}
-.lab-play{bottom:38px;left:50%;transform:translateX(-50%);width:min(600px,94%);flex-direction:column;padding:15px 19px;overflow:hidden}
-.lab-note{font-size:13px;color:#c7dcea}
-.lab .line{display:flex;align-items:center;justify-content:space-between;gap:6px}
-.lab .line>span{color:#a2f5e9;font-weight:650;font-size:13px}
-.road-progress{position:absolute;height:3px;bottom:0;background:#46ebce;left:0;width:100%;transform-origin:left}
-.lab .control[aria-pressed=true]{background-color:#52ecd522;color:var(--mint)}
-.lab .lab-go{min-width:98px;border-radius:14px}
-.workspace{background:linear-gradient(150deg,#172d41,#0d1e30 62%,#0b1827);height:100dvh;display:flex;flex-direction:column;gap:15px;padding:24px 21px 14px;border-left:1px solid #abdbfc29;z-index:6;min-width:0;box-shadow:-12px 0 38px #07132130}
-.workspace .route-title b{font-size:21px;color:var(--mint)}
-.workspace .source{margin-top:-9px;font-size:12px;color:#aac5d9}
-.workspace small{line-height:1.65;color:#a9c2d5}
-.lab-scroll{overflow:auto;flex:1;scrollbar-width:thin;scrollbar-color:#315267 transparent;margin:0 -10px;padding:4px 10px}
-.lab-content{display:grid;grid-template-columns:minmax(0,1fr);gap:13px}
-.lab-content>b{margin-top:7px}
-.lab-content .endpoints,.finder,.rest{border:1px solid #b2dcff22;border-radius:14px;background:#09162459}
-.lab-content .endpoints .control{width:100%;height:48px}
-.lab-content .endpoints .control+.control{border-top:1px solid #cce4ff12}
-.lab-content .endpoints i{width:9px;height:9px;background:#4ce3c3;border-radius:50%}
-.lab-content .endpoints button+button i{background:#77a7fc}
-.lab-content .control strong{flex:1;text-align:left;font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.lab-content .endpoints strong{margin-left:8px}
-.lab-content .control>.relative{min-width:0}
-.lab-content .actions button{flex:1;border:1px solid #97cce633}
-.lab-content .entry,.lab-content .rest+.rest{margin-top:-9px}
-.lab-content .entry button:first-child{flex:1}
-.lab-content .rest{height:40px;background:#a8d9f20a}
-.lab-content .entry .icon-only{height:34px;width:34px}
-.lab-content .notice{color:#ffc78c;font-size:13px;line-height:1.7}
-.lab-content .online-drive{color:#70e8d8;background:#3deed40e}
+.trip-map .geo{position:absolute;inset:0;width:100%;height:100%;z-index:0}
+.trip-map .geo.leaflet-container{background:linear-gradient(#bedcff0a 1px,transparent 1px),linear-gradient(90deg,#bedcff0a 1px,transparent 1px),radial-gradient(ellipse at center,#203d4f,#091928);background-size:44px 44px,44px 44px,100% 100%}
+.trip-map .world:after{background:linear-gradient(#091a2f52,transparent 24%,transparent 85%,#07162812)}
+.trip-map .trip-source{position:absolute;z-index:3;right:var(--right);bottom:3px;color:white;background:#0d2037bb;border-radius:5px;padding:2px 6px;font-size:10px}
+.planner{display:flex;flex-direction:column;gap:12px;min-height:0;max-height:100%;font-size:14px}
+.shell aside .planner{background:linear-gradient(124deg,#1e405ad9,#091e32e8);backdrop-filter:blur(22px) saturate(158%)}
+.planner .title>b{color:var(--mint);font-weight:600;margin-left:auto}
+.planner .title{gap:8px}
+.planner .line{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.planner .control[aria-pressed=true],.planner .control.online-drive{color:#83f7e0;background:#52ecd522}
+.planner-scroll{overflow:auto;scrollbar-width:thin;scrollbar-color:#526f89 transparent;margin:0 -8px;padding:4px 8px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.planner-scroll small{font-size:12px;line-height:1.65;color:#b6ccde}
+.planner .actions .control{padding:0 6px;font-size:13px}
+.planner-scroll>b{margin-top:7px}
+.planner-scroll .endpoints,.finder,.rest{border:1px solid #b2dcff22;border-radius:14px;background:#09162459}
+.planner-scroll .endpoints .control{width:100%;height:48px}
+.planner-scroll .endpoints .control+.control{border-top:1px solid #cce4ff12}
+.planner-scroll .endpoints i{width:9px;height:9px;background:#4ce3c3;border-radius:50%}
+.planner-scroll .endpoints button+button i{background:#77a7fc}
+.planner-scroll .control strong{flex:1;text-align:left;font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.planner-scroll .endpoints strong{margin-left:8px}
+.planner-scroll .control>.relative{min-width:0}
+.planner-scroll .actions button{flex:1;border:1px solid #97cce633}
+.planner-scroll .entry,.planner-scroll .rest+.rest{margin-top:-9px}
+.planner-scroll .entry button:first-child{flex:1}
+.planner-scroll .rest{height:40px;background:#a8d9f20a}
+.planner-scroll .entry .icon-only{height:34px;width:34px}
+.planner-scroll .notice{color:#ffc78c;font-size:13px;line-height:1.7}
+.planner-scroll .online-drive{color:#70e8d8;background:#3deed40e}
 .finder{padding:9px;overflow:hidden}
 .finder form{display:flex;gap:4px}
 .finder input{min-width:0;flex:1;border:none;background:transparent;color:#fff;font:inherit;padding:5px}
 .finder>.control{width:100%;height:auto;min-height:38px;padding:6px 5px}
 .finder small{display:block;overflow:hidden;text-overflow:ellipsis}
-.lab .scout-view{bottom:156px}
-@media(max-height:750px){.lab .vision-hud{top:62px;transform:scale(.85);transform-origin:top left}.workspace{padding-top:16px;gap:11px}}
-
-.lab>.atlas{grid-area:1/1}.lab>.workspace{grid-area:1/2}.lab>section{position:absolute;z-index:20}
-
-.lab .alt-options button{flex:1;font-size:13px}.workspace a{color:inherit}.atlas .leaflet-container{color-scheme:light}
