@@ -2,7 +2,7 @@ import L from 'leaflet'
 import ground from '../assets/terrain.webp'
 import {streetLayer,streetPlaces} from './streets'
 import {ROUTE} from '../assets/route'
-import {level,roadY,windVec,onRoad,position,colors,targets,flightPath,toLL,clamp,trafficZone,truckPosition,recoveryTarget} from './engine'
+import {level,roadY,windVec,onRoad,position,colors,targets,flightPath,toLL,clamp,trafficZone,truckPosition,recoveryTarget,serviceBay,serviceLane,parked,METERS,distance as gapTo} from './engine'
 
 const labels=[
   ['闽清县',137,620,17],['梅溪镇',225,702,15],['南泉村',228,827],['延洋村',237,926],['塔峰村',226,986],
@@ -32,12 +32,12 @@ export function mapEngine(el,canvas,live,refs,fail){
     if(street)online.addTo(map)
     else map.removeLayer(online)
   }
-  let defaultZoom,head=0,follow=true,nextPan=0
+  let defaultZoom,head=0,follow=true,nextPan=0,serviceFramed=false
   map.on('dragstart',()=>{follow=false})
   el.addEventListener('wheel',stopFollow,{passive:true})
   function stopFollow(){follow=false}
   function reset(animate=false){
-    follow=true;nextPan=performance.now()+600
+    follow=true;serviceFramed=false;nextPan=performance.now()+600
     const compact=w>760&&w<=960
     const sx=Math.min(screen/670,vh/367,compact?(vh-245)/180:Infinity)
     const min=Math.max(w/1056,h/768)*1.002
@@ -198,6 +198,43 @@ export function mapEngine(el,canvas,live,refs,fail){
     }
     ctx.restore()
   }
+  function serviceArea(){
+    const [x,y]=project(serviceBay)
+    if(x>screen+300||x<0||y<0||y>h+160)return
+    ctx.save()
+    const lane=serviceLane.map(project)
+    // Schematic inset alongside the route. Only the arrival lane is driven.
+    const width=clamp(scale*1.55,4,17)
+    const connector=Array.from({length:20},(_,i)=>{
+      const t=i/19
+      return project([serviceBay[0]+12*t,roadY(serviceBay[0]+12*t)+(serviceBay[1]-roadY(serviceBay[0]))*(1-t)**2.5])
+    })
+    stroke([...lane,...connector],'#091e30',width+4)
+    stroke([...lane,...connector],'#587c90',width)
+    stroke(lane,'#7bffe2',2,3,[5,4])
+    if(scale>3){
+      ctx.save();ctx.translate(x,y);ctx.rotate(35*Math.PI/180);ctx.scale(scale,scale)
+      ctx.fillStyle='#263f52';ctx.strokeStyle='#89bbca';ctx.lineWidth=.18
+      ctx.beginPath();ctx.roundRect(-4,-1.7,8,3.4,.6);ctx.fill();ctx.stroke()
+      for(let i=-3;i<4;i++){
+        ctx.fillStyle='#bad6de7f';ctx.fillRect(i,.4,.1,1.2)
+      }
+      ctx.fillStyle='#7bffe2';ctx.fillRect(-3.8,-1.3,7.6,.24)
+      ctx.restore()
+    }
+    if(x>screen-52||y>h-242){ctx.restore();return}
+    // Place the label below the bay, away from the mainline and truck label.
+    const lx=clamp(x-50,114,screen-122),ly=Math.min(h-153,y+112)
+    stroke([[x,y],[lx,ly]],'#97e5df',1.3)
+    ctx.translate(lx,ly)
+    ctx.fillStyle='#0a2437f2';ctx.strokeStyle='#7ae7d6';ctx.lineWidth=1
+    ctx.beginPath();ctx.roundRect(-99,-18,198,36,10);ctx.fill();ctx.stroke()
+    ctx.fillStyle='#64f1d3';ctx.beginPath();ctx.roundRect(-89,-10,20,20,5);ctx.fill()
+    ctx.font='bold 15px Manrope,sans-serif';ctx.textAlign='center';ctx.fillStyle='#0a2437';ctx.fillText('P',-79,5)
+    ctx.font='600 14px NotoLocal,"Microsoft YaHei",sans-serif';ctx.fillStyle='#edfbff';ctx.fillText('竹岐服务区',-24,5)
+    ctx.font='500 12px NotoLocal,"Microsoft YaHei",sans-serif';ctx.fillStyle='#a2c8d9';ctx.fillText('场内示意',55,4)
+    ctx.restore()
+  }
   function animate(now){
     frame=requestAnimationFrame(animate)
     if(now-prev<1000/46)return
@@ -210,10 +247,14 @@ export function mapEngine(el,canvas,live,refs,fail){
     if(street){ctx.fillStyle='#12203412';ctx.fillRect(0,0,w,h)}
     const current=truckPosition(s),truck=project(current)
     // Keep the rendezvous in the unobstructed viewport. Manual panning takes priority.
-    if(follow&&s.running&&now>nextPan&&s.drones.some(d=>d.mode!=='aboard')&&
+    if(follow&&s.running&&s.lane&&!serviceFramed){
+      serviceFramed=true
+      frameTruck(serviceBay,Math.max(15.8,map.getZoom()))
+      nextPan=now+1200
+    }else if(follow&&s.running&&now>nextPan&&s.drones.some(d=>d.mode!=='aboard')&&
       (truck[0]>screen-126||truck[1]>h-205)){
       const ahead=Math.min(55,screen*.14/scale,h*.13/scale)
-      frameTruck(onRoad(s.x+ahead),map.getZoom())
+      frameTruck(s.service&&s.x+ahead>=serviceBay[0]?serviceBay:onRoad(s.x+ahead),map.getZoom())
       nextPan=now+1000
     }
     const [site,A,B]=targets(p).map(project)
@@ -222,12 +263,13 @@ export function mapEngine(el,canvas,live,refs,fail){
     if(layers.labels)placeLabels([[...truck,84,75],[...A,90,75],[...B,90,75],[...jam,104,70]])
     if(layers.wind||tab==='wind')wind(p,dt,tab==='wind')
     if(layers.traffic||tab==='traffic')traffic(p,dt*p.speed,tab==='traffic')
+    if(s.service)serviceArea()
     if(layers.flights&&primary&&((level(p.flow)===2&&s.phase!=='end')||s.drones.some(d=>d.mode!=='aboard'))){
       const tag=[...current,p.point].join('/')
       if(preview!==tag){preview=tag;paths=[]}
       s.drones.forEach((d,i)=>{
         const col=colors[i+1],active=d.mode!=='aboard',returning=d.mode==='return'
-        if(d.mode==='land'||(!active&&(d.done||s.phase==='abort'||s.phase==='clear'||level(p.flow)!==2)))return
+        if(d.mode==='land'||d.mode==='standby'||(!active&&(s.service||d.done||s.phase==='abort'||s.phase==='clear'||level(p.flow)!==2)))return
         let dest
         if(returning){
           const a=project(position(s,d)),b=project(recoveryTarget(s,d,p))
@@ -269,6 +311,19 @@ export function mapEngine(el,canvas,live,refs,fail){
           }
         }
         xy[1]-=36*d.alt+3*Math.sin(t*2.8+i)
+        if(d.mode==='standby'){xy[0]+=(i-1)*62;xy[1]-=48}
+        if(s.service&&d.mode==='return'&&parked(s)&&(xy[0]<0||xy[1]<head)){
+          const [bx,by]=project(serviceBay)
+          const x=clamp(bx,270,screen-272)+(i-1)*164,y=head+118
+          ctx.save();ctx.translate(x,y)
+          ctx.fillStyle='#091d2ef2';ctx.strokeStyle=colors[i+1];ctx.lineWidth=1
+          ctx.beginPath();ctx.roundRect(-74,-15,148,30,15);ctx.fill();ctx.stroke()
+          ctx.font='600 13px Manrope,NotoLocal,sans-serif';ctx.fillStyle=colors[i+1];ctx.textAlign='center'
+          ctx.fillText('U-0'+(i+1)+'   '+(gapTo(d.xy,serviceBay)*METERS/1000).toFixed(2)+' km',9,5)
+          ctx.translate(-56,0);ctx.rotate(Math.atan2(xy[1]-by,xy[0]-bx))
+          ctx.beginPath();ctx.moveTo(6,0);ctx.lineTo(-5,5);ctx.lineTo(-3,0);ctx.lineTo(-5,-5);ctx.fill()
+          ctx.restore()
+        }
       }
       move('d'+i,xy,d.mode!=='aboard')
     })

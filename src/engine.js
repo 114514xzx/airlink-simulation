@@ -19,7 +19,7 @@ export const roadY=x=>{
 export const onRoad=x=>[x,roadY(x)]
 export const trafficZone=p=>({begin:p.point-127,end:p.point+32})
 export const level=flow=>flow>=jamLimit?2:flow>=1000?1:0
-export const speedFor=flow=>Math.round(flow>=jamLimit?Math.max(3,18-(flow-jamLimit)*.036):flow>=1000?55-(flow-1000)*.05:90-flow*.027)
+export const speedFor=flow=>Math.round(flow>=jamLimit?Math.max(3,18-(flow-jamLimit)*.036):flow>=1000?72-(flow-1000)*.02:90-flow*.018)
 export const windVec=p=>[-Math.sin(p.dir*Math.PI/180)*p.wind,Math.cos(p.dir*Math.PI/180)*p.wind]
 const pointAt=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t)
 export function curve(a,b,bend){
@@ -31,7 +31,23 @@ export function bezier(a,c,b,t){
 }
 export const distance=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1])
 // Truck motion and the flight controller share the same G70 centreline.
-export const truckPosition=s=>onRoad(s.x)
+// G70, near Jinshui Lake. The adjoining service lane and bay are schematic.
+export const serviceEntry=1046
+export const serviceLane=Array.from({length:15},(_,i)=>{
+  const x=serviceEntry+i
+  return [x,roadY(x)+6.5*(i/14)**2.1]
+})
+export const serviceBay=serviceLane.at(-1)
+const laneMeters=[0]
+for(let i=1;i<serviceLane.length;i++)laneMeters.push(laneMeters[i-1]+METERS*distance(serviceLane[i-1],serviceLane[i]))
+const laneLength=laneMeters.at(-1)
+export const parked=s=>s.lane>=laneLength
+export function truckPosition(s){
+  if(!s.lane)return onRoad(s.x)
+  if(parked(s))return serviceBay
+  const i=laneMeters.findIndex(m=>m>s.lane)
+  return pointAt(serviceLane[i-1],serviceLane[i],(s.lane-laneMeters[i-1])/(laneMeters[i]-laneMeters[i-1]))
+}
 const roadMeters=[0]
 for(let i=1;i<ROUTE.length;i++)roadMeters.push(roadMeters[i-1]+METERS*distance(ROUTE[i-1],ROUTE[i]))
 function mileage(x){
@@ -64,7 +80,7 @@ export function airSpeed(from,to,p,scout){
 }
 export const CLOCK=24 // displayed mission seconds per presentation second at 1x
 export function blank(){
-  return {time:0,phase:'ready',step:0,elapsed:0,running:false,x:449,truckSpeed:0,pacing:false,
+  return {time:0,phase:'ready',step:0,elapsed:0,running:false,x:449,truckSpeed:0,service:false,lane:0,
     drones:[0,1,2].map(i=>({i,mode:'aboard',t:0,done:false,speed:0,alt:0,travel:0})),
     logs:[],note:'',confirmed:false,manual:false,aborted:false}
 }
@@ -84,7 +100,7 @@ export function start(s){
   phase(s,'drive',0,'T-01 驶入福银高速，开始监测前方车流')
 }
 function takeoff(s,d){
-  d.remaining=0;d.t=0;d.mode='rise';d.age=0;d.alt=0;d.speed=s.truckSpeed/3.6
+  d.t=0;d.mode='rise';d.age=0;d.alt=0;d.speed=s.truckSpeed/3.6
 }
 function flyOut(d,dt,p){
   const {a,b,c,length,meters,points}=d.path
@@ -94,14 +110,13 @@ function flyOut(d,dt,p){
   const index=Math.min(79,Math.floor(d.t*80))
   const position=meters[index]+(meters[index+1]-meters[index])*(d.t*80-index)
   const next=clamp(position+d.speed*dt*CLOCK,0,length)
-  d.remaining=length-next
   d.travel+=Math.abs(next-position)
   let j=index
   while(j<points.length-2 && meters[j+1]<next)j++
   d.t=(j+(next-meters[j])/(meters[j+1]-meters[j]||1))/80
 }
 export function position(s,d){
-  if(d.mode==='return')return d.xy
+  if(d.mode==='return'||d.mode==='standby')return d.xy
   if(d.mode==='out'||d.mode==='work')return bezier(d.path.a,d.path.c,d.path.b,d.t)
   return truckPosition(s)
 }
@@ -112,6 +127,7 @@ function recall(s,d){
 // Recompute a short lead along the road every tick. Close to the truck,
 // match the roof itself, never jump to a future point to complete landing.
 export function recoveryTarget(s,d,p){
+  if(s.service)return serviceBay
   const truck=truckPosition(s)
   const gap=distance(d.xy,truck)*METERS
   if(gap<30)return truck
@@ -120,7 +136,7 @@ export function recoveryTarget(s,d,p){
   return onRoad(advanceOnRoad(s.x,lead))
 }
 function flyHome(s,d,dt,p){
-  const truck=truckPosition(s),target=recoveryTarget(s,d,p)
+  const truck=s.service?serviceBay:truckPosition(s),target=recoveryTarget(s,d,p)
   const gap=distance(d.xy,truck)*METERS
   d.speed=airSpeed(d.xy,target,p,d.i===0)
   const budget=d.speed*dt*CLOCK
@@ -133,8 +149,13 @@ function flyHome(s,d,dt,p){
   }
   d.travel+=gap
   d.xy=truck;d.t=0;d.age=0
-  d.mode='land';d.speed=s.truckSpeed/3.6
-  note(s,`U-0${d.i+1} 已追上 T-01，正在同步降落`)
+  if(s.service&&!parked(s)){
+    d.mode='standby';d.speed=0
+    note(s,`U-0${d.i+1} 先抵达竹岐服务区，等待货车进场`)
+  }else{
+    d.mode='land';d.speed=s.truckSpeed/3.6
+    note(s,`U-0${d.i+1} `+(s.service?'抵达服务区，正在降落':'已追上 T-01，正在同步降落'))
+  }
 }
 function advance(s,d,dt,p){
   if(d.mode==='aboard')return
@@ -144,7 +165,7 @@ function advance(s,d,dt,p){
     d.speed=s.truckSpeed/3.6
     if(d.alt===1){
       d.path=flightPath(truckPosition(s),d.i,p)
-      d.remaining=d.path.length;d.mode='out'
+      d.mode='out'
     }
   }else if(d.mode==='out'){
     flyOut(d,dt,p)
@@ -154,12 +175,14 @@ function advance(s,d,dt,p){
     }
   }else if(d.mode==='return'){
     flyHome(s,d,dt,p)
+  }else if(d.mode==='standby'){
+    if(parked(s)){d.mode='land';d.age=0}
   }else if(d.mode==='work'&&d.age>=(d.i?1.4:2.5)){
     d.done=true;recall(s,d)
     if(!d.i){
       s.confirmed=level(p.flow)===2
-      if(s.confirmed)phase(s,'release',2,`巡查确认拥堵，车速约 ${speedFor(p.flow)} km/h，准备分送物资`)
-      else phase(s,'clear',2,'路况已恢复，取消空运，巡查机追踪货车返航')
+      if(s.confirmed&&!s.service)phase(s,'release',2,`巡查确认拥堵，车速约 ${speedFor(p.flow)} km/h，准备分送物资`)
+      else phase(s,'clear',2,'取消空运，巡查机前往竹岐服务区')
     }else note(s,`${stops[d.i-1].name} 物资已送达，U-0${d.i+1} 返航`)
   }else if(d.mode==='land'){
     d.speed=s.truckSpeed/3.6
@@ -171,47 +194,41 @@ function end(s,msg){
   phase(s,'end',4,msg)
   s.running=false
 }
-// Limit the truck's pace only when traffic alone would take it too far
-// ahead. Reserve space on the mapped route for the longest remaining leg.
-// The controller uses distances, not a fixed landing site or a stop point.
-function paceLimit(s,p){
-  const truck=truckPosition(s)
-  // During a temporary wind hold in a queue, leave room to relaunch
-  // outstanding jobs before passing the dispatch window.
-  const retry=s.phase==='abort'&&level(p.flow)===2&&s.drones.slice(1).some(d=>!d.done)
-  const windowEnd=retry?mileage(s.confirmed?trafficZone(p).end:p.point)-200:roadMeters.at(-1)-4500
-  const road=Math.max(0,windowEnd-mileage(s.x))
-  let cap=45
-  for(const d of s.drones){
-    if(d.mode==='aboard')continue
-    if(d.mode==='land'){
-      cap=Math.min(cap,s.truckSpeed)
-      continue
-    }
-    const home=d.mode==='return'
-    const goal=home?d.xy:targets(p)[d.i]
-    const outbound=d.mode==='rise'?flightPath(truck,d.i,p).length:d.mode==='out'?d.remaining:0
-    const remaining=outbound+distance(goal,truck)*METERS
-    const speed=airSpeed(goal,truck,p,d.i===0)
-    const ratio=Math.min(.76,road/(road+remaining+500))
-    cap=Math.min(cap,speed*ratio*3.6)
-  }
-  return Math.max(3,cap)
-}
+// Traffic alone determines mainline speed. Once the slow queue clears,
+// change the recovery site instead of forcing the truck to pace a drone.
 function drive(s,dt,p,airborne){
   const {begin,end}=trafficZone(p)
   const seconds=dt*CLOCK
+  if(parked(s))return
+  if(airborne&&!s.service&&(level(p.flow)!==2||s.x>=end)){
+    s.service=true
+    for(const d of s.drones)if(d.mode==='land')recall(s,d)
+    note(s,'T-01 随车流恢复行驶，机组前往竹岐服务区会合')
+  }
+  const old=s.truckSpeed
+  if(s.lane>0||s.service&&s.x>=serviceEntry){
+    const left=laneLength-s.lane
+    // Deceleration and parking occur on the service lane only.
+    const target=Math.min(left>100?30:12,Math.sqrt(2*1.2*left)*3.6)
+    s.truckSpeed+=clamp(target-old,-seconds*5.4,seconds*3.6)
+    s.lane=Math.min(laneLength,s.lane+(old+s.truckSpeed)*seconds/7.2)
+    if(parked(s)){
+      s.truckSpeed=0
+      note(s,'T-01 已在竹岐服务区停妥，等待机组回收')
+    }
+    return
+  }
   const queueSpeed=speedFor(p.flow)
   const approach=clamp((begin-s.x)/16,0,1)
   const leaving=clamp((s.x-end)/28,0,1)
-  const roadSpeed=Math.min(72,queueSpeed+(72-queueSpeed)*Math.max(approach,leaving))
-  const target=airborne?Math.min(roadSpeed,paceLimit(s,p)):roadSpeed
-  const pacing=airborne&&target<roadSpeed-.1
-  if(pacing&&!s.pacing)note(s,'T-01 沿 G70 控速行驶，无人机主动追车回收')
-  s.pacing=pacing
-  const old=s.truckSpeed
+  const target=Math.min(72,queueSpeed+(72-queueSpeed)*Math.max(approach,leaving))
   s.truckSpeed+=clamp(target-old,-seconds*6,seconds*3.6)
-  s.x=advanceOnRoad(s.x,(old+s.truckSpeed)*seconds/7.2)
+  const meters=(old+s.truckSpeed)*seconds/7.2
+  if(s.service&&mileage(s.x)+meters>=mileage(serviceEntry)){
+    s.lane=Math.max(0,mileage(s.x)+meters-mileage(serviceEntry))
+    s.x=serviceEntry
+    note(s,'T-01 驶离 G70 主线，进入竹岐服务区减速车道')
+  }else s.x=advanceOnRoad(s.x,meters)
 }
 export function tick(s,dt,p){
   if(!s.running)return
@@ -238,9 +255,9 @@ export function tick(s,dt,p){
       phase(s,'drive',0,'拥堵解除，货车恢复行驶')
     }else if(scout&&s.x>=p.point){
       phase(s,'drive',0,'货车已通过监测点，本轮不再派出巡查机')
-    }else if(!scout&&(!jam||s.x>trafficZone(p).end)){
+    }else if(!scout&&(s.service||!jam||s.x>trafficZone(p).end)){
       if(grounded())end(s,'货车已离开拥堵区，剩余任务转由公路运输')
-      else phase(s,'clear',4,'取消待发任务，巡查机追踪货车返航')
+      else phase(s,'clear',4,'取消待发任务，巡查机前往竹岐服务区')
     }else if(s.elapsed>=1.1&&p.wind<limit&&s.truckSpeed<=18&&(p.auto||s.manual)){
       if(scout){
         phase(s,'scout',2,'U-01 从车顶起飞，前往拥堵路段巡查')
@@ -253,7 +270,7 @@ export function tick(s,dt,p){
   }else if(s.phase==='deliver'&&s.drones.slice(1).every(d=>d.done)){
     phase(s,'recover',4,'两处物资均已送达，等待机队回收')
   }else if(grounded()){
-    if(s.phase==='recover')end(s,'配送完成，三架无人机均已回收')
+    if(s.phase==='recover')end(s,'配送完成，三架无人机均已回收'+(parked(s)?' · 竹岐服务区':''))
     if(s.phase==='clear')end(s,'巡查完成，机组已回收，转由公路运输')
     if(s.phase==='abort'){
       if(s.drones.slice(1).every(d=>d.done))end(s,'配送完成，三架无人机均已回收')
@@ -262,10 +279,10 @@ export function tick(s,dt,p){
     }
   }
 }
-export const modeLabel=(d)=>({
-  aboard:d.done?'已回收':'待命',rise:'起飞中',out:d.i?'配送中':'巡查中',work:d.i?'投送中':'扫描中',return:'追车中',land:'降落中'
+export const modeLabel=(d,s)=>({
+  aboard:d.done?'已回收':'待命',rise:'起飞中',out:d.i?'配送中':'巡查中',work:d.i?'投送中':'扫描中',return:s?.service?'返航中':'追车中',standby:'待会合',land:'降落中'
 })[d.mode]
-export const truckLabel=s=>s.phase==='ready'?'就绪':s.phase==='end'?'已完成':s.pacing?'控速中':s.truckSpeed<=18?'跟车中':'行驶中'
+export const truckLabel=s=>s.phase==='ready'?'就绪':s.phase==='end'?'已完成':parked(s)?'已停妥':s.lane?'进场中':s.truckSpeed<=18?'跟车中':s.truckSpeed===72?'巡航中':s.truckSpeed<60?'跟车中':'行驶中'
 export function snapshot(s,p){
   return {...s,drones:s.drones.map(d=>({...d})),logs:[...s.logs],hold:waitingWind(s,p),pending:needRelease(s,p)}
 }

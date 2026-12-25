@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {blank,start,defaults,tick,needRelease,airSpeed,windVec,waitingWind,truckPosition,truckLabel,position,onRoad,recoveryTarget,METERS,distance} from '../src/engine.js'
+import {blank,start,defaults,tick,needRelease,airSpeed,windVec,waitingWind,truckPosition,truckLabel,position,onRoad,recoveryTarget,parked,serviceBay,serviceEntry,speedFor,METERS,distance} from '../src/engine.js'
 function scenario(overrides={}){
  const p={...defaults,...overrides},s=blank()
  start(s)
@@ -54,7 +54,7 @@ test('巡查过程中拥堵解除，货车继续行驶',()=>{
 test('飞行中突遇强风返航，风速回落后仅补送未完成任务',()=>{
  const {s,p,wait,finish}=scenario()
  wait(()=>s.drones[1].done)
- p.wind=12
+ p.wind=12;p.dir=225
  wait(()=>s.phase==='abort')
  wait(()=>waitingWind(s,p))
  assert.ok(s.drones.every(d=>d.mode==='aboard'))
@@ -99,45 +99,65 @@ test('巡查、投送、返航时全程低速跟车，降落位置与车顶保�
  assert.equal(landings.size,3)
  assert.ok(!s.running&&s.x>launch+80)
 })
-test('配送途中解堵后，货车保持在 G70 行驶，机组主动追车并同步降落',()=>{
- for(const flow of [1050,200]){
+test('解堵后货车随车流恢复巡航，主线速度与无人机任务无关，进服务区后才停车',()=>{
+ for(const flow of [1050,200,1550]){
   const {s,p,wait}=scenario({wind:5.4})
   wait(()=>s.phase==='deliver'&&s.drones[1].mode==='out')
   p.flow=flow
-  const landing=new Set()
-  let lead=false
+  const reference=blank()
+  start(reference)
+  Object.assign(reference,{x:s.x,truckSpeed:s.truckSpeed})
+  let cruise=false,lane=false,approach=false
+  const startTime=s.time
   wait(()=>{
-    const truck=truckPosition(s)
-    assert.deepEqual(truck,onRoad(s.x))
-    assert.ok(s.truckSpeed>0)
+    if(!s.lane){
+      assert.deepEqual(truckPosition(s),onRoad(s.x))
+      if(reference.running){
+        assert.equal(s.truckSpeed,reference.truckSpeed)
+        tick(reference,.02,p)
+      }
+      if(s.time-startTime>22)assert.ok(s.truckSpeed>=60)
+      if(s.x>800&&s.truckSpeed===72)cruise=true
+    }else{
+      assert.equal(s.x,serviceEntry)
+      lane=true
+    }
+    if(!parked(s))assert.ok(s.truckSpeed>0)
     for(const d of s.drones){
-      if(d.mode==='return'){
-        const aim=recoveryTarget(s,d,p)
-        assert.deepEqual(aim,onRoad(aim[0]))
-        if(aim[0]>s.x)lead=true
+      if(s.service&&d.mode==='return'){
+        assert.deepEqual(recoveryTarget(s,d,p),serviceBay)
+        approach=true
       }
-      if(d.mode==='land'){
-        assert.deepEqual(position(s,d),truck)
-        assert.equal(d.speed,s.truckSpeed/3.6)
-        landing.add(d.i)
-      }
+      if(d.mode==='land')assert.ok(parked(s))
     }
     return !s.running
-  })
-  assert.ok(lead&&s.x>802.2)
-  assert.equal(landing.size,3)
+  },240)
+  assert.ok(cruise&&lane&&approach&&parked(s))
+  assert.deepEqual(truckPosition(s),serviceBay)
+  assert.equal(s.truckSpeed,0)
   assert.ok(s.drones.every(d=>d.done&&d.mode==='aboard'))
  }
 })
-test('巡查确认后解堵，等待巡查机追上再结束，不遗留在空无人机',()=>{
+test('非拥堵路况没有为了等待无人机设定的低速段',()=>{
+ for(let flow=200;flow<1600;flow+=50)assert.ok(speedFor(flow)>=60)
+})
+test('强逆风召回错过放飞窗口，服务区回收后不折返补飞',()=>{
+ const {s,p,wait}=scenario()
+ wait(()=>s.drones[1].done)
+ p.wind=12
+ wait(()=>!s.running,300)
+ assert.ok(parked(s)&&s.drones.every(d=>d.mode==='aboard'))
+ assert.match(s.note,/公路运输/)
+})
+test('巡查确认后解堵，等待巡查机到服务区再结束，不遗留在空无人机',()=>{
  const {s,p,wait,finish}=scenario()
  wait(()=>s.phase==='release')
  p.flow=1050
  finish()
- assert.ok(s.truckSpeed>0&&s.drones.every(d=>d.mode==='aboard'))
+ assert.ok(parked(s)&&s.drones.every(d=>d.mode==='aboard'))
  assert.equal(s.drones[1].travel,0)
 })
-test('逆风、强风召回及三个路段均在地图范围内完成追车',()=>{
+test('逆风、强风召回及三个路段均在地图范围内完成会合',()=>{
  for(const point of [626,680,749])for(const wind of [9.9,15])for(const dir of [45,90,135,270]){
   const {s,p,wait}=scenario({point})
   wait(()=>s.drones[1].mode==='work')
@@ -145,9 +165,9 @@ test('逆风、强风召回及三个路段均在地图范围内完成追车',()=
   let last=s.x
   wait(()=>{
     if(!s.running)return true
-    assert.ok(s.x>=last&&s.x<1150&&s.truckSpeed>0)
+    assert.ok(s.x>=last&&s.x<1150&&(s.truckSpeed>0||parked(s)))
     last=s.x
-    assert.deepEqual(truckPosition(s),onRoad(s.x))
+    if(!s.lane)assert.deepEqual(truckPosition(s),onRoad(s.x))
     return false
   },450)
   assert.ok(s.drones.every(d=>d.mode==='aboard')&&s.x<1150)
@@ -159,7 +179,7 @@ test('手动调度错过放飞路段时不在高速等候或补飞',()=>{
  s.manual=true
  wait(()=>s.phase==='release')
  finish()
- assert.ok(s.truckSpeed>0&&s.drones.every(d=>d.mode==='aboard'))
+ assert.ok(!s.service&&s.truckSpeed>0&&s.drones.every(d=>d.mode==='aboard'))
  assert.ok(s.drones.slice(1).every(d=>d.travel===0))
 })
 test('气象来风按来向解释，顺逆风地速不同',()=>{
