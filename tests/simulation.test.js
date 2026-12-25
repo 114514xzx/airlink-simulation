@@ -124,11 +124,11 @@ test('解堵后货车随车流恢复巡航，主线速度与无人机任务无�
     }
     if(!parked(s))assert.ok(s.truckSpeed>0)
     for(const d of s.drones){
-      if(s.service&&d.mode==='return'){
-        assert.deepEqual(recoveryTarget(s,d,p),serviceBay)
+      if(d.toService&&d.mode==='return'){
+        assert.deepEqual(recoveryTarget(s,d),serviceBay)
         approach=true
       }
-      if(d.mode==='land')assert.ok(parked(s))
+      if(d.mode==='land')assert.equal(parked(s),d.toService)
     }
     return !s.running
   },240)
@@ -149,13 +149,64 @@ test('强逆风召回错过放飞窗口，服务区回收后不折返补飞',()=
  assert.ok(parked(s)&&s.drones.every(d=>d.mode==='aboard'))
  assert.match(s.note,/公路运输/)
 })
-test('巡查确认后解堵，等待巡查机到服务区再结束，不遗留在空无人机',()=>{
- const {s,p,wait,finish}=scenario()
+test('巡查机在车前，解堵后即使货车更快也能迎面会合，无需进站',()=>{
+ const {s,p,wait,finish}=scenario({wind:0})
  wait(()=>s.phase==='release')
  p.flow=1050
+ wait(()=>s.truckSpeed>19*3.6)
+ assert.equal(s.drones[0].mode,'return')
+ assert.equal(s.drones[0].toService,false)
  finish()
- assert.ok(parked(s)&&s.drones.every(d=>d.mode==='aboard'))
+ assert.ok(!s.service&&!s.lane&&s.drones.every(d=>d.mode==='aboard'))
+ assert.ok(s.x<serviceEntry&&s.truckSpeed>=60)
  assert.equal(s.drones[1].travel,0)
+ assert.ok(!s.logs.some(l=>l.msg.includes('竹岐')))
+})
+test('解堵后两架配送机均可追上，货车保持主线巡航',()=>{
+ const {s,p,wait}=scenario()
+ wait(()=>s.phase==='recover')
+ Object.assign(p,{flow:1050,wind:9,dir:315})
+ const landed=new Set()
+ wait(()=>{
+   assert.ok(!s.service&&!s.lane)
+   for(const d of s.drones.slice(1)){
+     if(d.mode==='land'){
+       assert.deepEqual(position(s,d),truckPosition(s))
+       landed.add(d.i)
+     }
+   }
+   return !s.running
+ })
+ assert.equal(landed.size,2)
+ assert.equal(s.truckSpeed,72)
+ assert.ok(s.drones.every(d=>d.mode==='aboard'))
+})
+test('相同车流下分别决策，能追上的机先回车，追不上的机前往竹岐',()=>{
+ const {s,p,wait}=scenario()
+ wait(()=>s.phase==='recover')
+ Object.assign(p,{flow:1050,wind:4.5,dir:315})
+ tick(s,.02,p)
+ const [,a,b]=s.drones
+ assert.ok(s.service&&a.toService&&!b.toService)
+ assert.deepEqual(recoveryTarget(s,a),serviceBay)
+ assert.deepEqual(recoveryTarget(s,b),onRoad(b.aim[0]))
+ wait(()=>b.mode==='land')
+ assert.ok(s.x<serviceEntry&&!s.lane&&s.truckSpeed===72)
+ wait(()=>!s.running,250)
+ assert.ok(parked(s)&&a.mode==='aboard'&&b.mode==='aboard')
+})
+test('入口前风况好转，重新追车并取消停车安排',()=>{
+ const {s,p,wait,finish}=scenario()
+ wait(()=>s.phase==='recover')
+ p.flow=1050
+ wait(()=>s.service)
+ const t=s.time
+ wait(()=>s.time>t+10)
+ Object.assign(p,{wind:9.9,dir:315})
+ tick(s,.02,p)
+ assert.ok(!s.service&&s.drones.every(d=>!d.toService))
+ finish()
+ assert.ok(!s.lane&&s.truckSpeed===72&&s.drones.every(d=>d.mode==='aboard'))
 })
 test('逆风、强风召回及三个路段均在地图范围内完成会合',()=>{
  for(const point of [626,680,749])for(const wind of [9.9,15])for(const dir of [45,90,135,270]){

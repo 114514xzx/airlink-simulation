@@ -21,7 +21,7 @@ const pics=[truck,u1,u2,u3],trafficNames=['畅通','缓行','拥堵'],trafficCol
 const tabs=[['main','协同仿真',MapPinned],['traffic','交通路况',Route],['wind','低空风场',Wind]]
 const layerNames={traffic:'交通流量',flights:'飞行航线',wind:'风场粒子',labels:'地形标注'}
 function rangeToRecovery(s,d){
-  const meters=distance(position(s,d),s.service?serviceBay:truckPosition(s))*METERS
+  const meters=distance(position(s,d),d.toService?serviceBay:truckPosition(s))*METERS
   return meters>=1000?(meters/1000).toFixed(2)+' km':Math.round(meters)+' m'
 }
 const units=['G70 福银高速','前方路况巡查','汤院村 · 物资配送','梧桐下村 · 物资配送']
@@ -88,11 +88,11 @@ function Fleet({s,open,order,setOrder}){
   return <Panel className="fleet"><div className="title"><h2><Drone/>车机编队</h2><span className="count">1 车 <i/> 3 机</span></div>
     <FleetOrder order={order} setOrder={setOrder}>
     {names.map((id,i)=>{
-      const d=s.drones[i-1],status=i?modeLabel(d,s):truckLabel(s)
+      const d=s.drones[i-1],status=i?modeLabel(d):truckLabel(s)
       const busy=i&&d.mode!=='aboard'
       let detail=units[i]
       if(!i&&s.phase!=='ready')detail=parked(s)?'竹岐服务区 · 停妥':Math.round(s.truckSpeed)+' km/h · '+(s.lane?'场内':'G70')
-      if(busy)detail=d.mode==='standby'?'竹岐服务区':d.mode==='return'?(s.service?'距服务区 ':'距货车 ')+rangeToRecovery(s,d):d.speed.toFixed(1)+' m/s · '+(i===1?'巡查':stops[i-2].name)
+      if(busy)detail=d.mode==='standby'?'竹岐服务区':d.mode==='return'?(d.toService?'距服务区 ':'距货车 ')+rangeToRecovery(s,d):d.speed.toFixed(1)+' m/s · '+(i===1?'巡查':stops[i-2].name)
       return <motion.button type="button" whileHover={{x:2}} whileTap={{scale:.97}} className="vehicle" key={id} onClick={()=>open(i)}>
         <img src={pics[i]} alt=""/>
         <div className="vinfo"><b>{id} <span>{jobs[i]}</span></b><small>{detail}</small></div>
@@ -247,10 +247,11 @@ function Details({open,close,s,p,engine}){
       {idx!==-1&&<div className="vehicle-detail">
         <img src={pics[idx]} alt={jobs[idx]}/>
         <h2>{names[idx]} · {jobs[idx]}</h2>
-        <div>当前状态<b>{idx?modeLabel(d,s):truckLabel(s)}</b></div>
+        <div>当前状态<b>{idx?modeLabel(d):truckLabel(s)}</b></div>
         <div>任务<b>{idx===0&&s.service?'G70 · 竹岐服务区':units[idx]}</b></div>
-        {s.phase!=='ready'&&s.phase!=='end'&&(idx===0||d?.mode!=='aboard')&&<div>回收目标<b>{s.service?'竹岐服务区':'随车移动 · T-01'}</b></div>}
-        {d?.mode==='return'&&<div>{s.service?'距服务区':'距货车'}<b>{rangeToRecovery(s,d)}</b></div>}
+        {s.phase!=='ready'&&s.phase!=='end'&&(idx===0||d?.mode!=='aboard')&&<div>回收目标<b>{idx===0?(s.service?'竹岐服务区':'沿 G70 行驶'):d.toService?'竹岐服务区':d.mode==='return'||d.mode==='land'?'随车移动 · T-01':'返航时评估'}</b></div>}
+        {d?.mode==='return'&&<div>{d.toService?'距服务区':'距货车'}<b>{rangeToRecovery(s,d)}</b></div>}
+        {d?.mode==='return'&&d.meetTime!=null&&<div>预计追上货车<b>{stamp(Math.max(0,d.meetTime-s.time))} 后</b></div>}
         <div>模拟地速<b>{idx?d.speed.toFixed(1)+' m/s':Math.round(s.truckSpeed)+' km/h'}</b></div>
         {d&&<div>累计航程<b>{(d.travel/1000).toFixed(2)} km</b></div>}
         <div>当前位置<b>{s.lane&&(!idx||d?.mode==='aboard'||d?.mode==='land')||d?.mode==='standby'?'竹岐服务区（示意）':lat.toFixed(4)+'° N · '+lng.toFixed(4)+'° E'}</b></div>
@@ -262,7 +263,7 @@ function Details({open,close,s,p,engine}){
       {open==='help'&&<>
         <h3>货车受阻后，三架无人机如何协作？</h3>
         <p>点击「开始仿真」，货车沿 G70 行驶。模拟车流达到 1,600 辆/h 时，货车减速跟车，U-01 随车起飞。U-01 巡查确认后，U-02 和 U-03 分别前往汤院村和梧桐下村，完成投送后主动返航。</p>
-        <p>拥堵时，机组追踪低速跟车的货车。拥堵解除或驶出排队路段后，货车按路况加速，机组改在前方竹岐服务区会合。主线巡航设为 72 km/h，进场后再减速停车。服务区入口、车道与机位均为示意。</p>
+        <p>解堵后货车随车流恢复巡航。每架返航机根据风向、风速和货车行驶路线预判会合位置，优先追车。只有来不及在入口前会合的无人机才飞往竹岐服务区。进场前若都能追上，货车继续沿 G70 行驶。服务区入口、车道与机位均为示意。</p>
         <p>巡查期间，点击地图右下角的「3D 巡查」展开模拟机载视角。可切换斜视和俯视，按 Esc 或点「返回地图」收起。巡查结束后自动关闭画面，显示配送航线。道路周边为示意建模，画面随模拟车流变化。</p>
         <p>试着把车流调至畅通，或把风速调至 10 m/s 以上。风速超限时系统暂停起飞并召回在空机组。关闭自动调度可手动确认巡查与配送。</p>
         <p>滚轮缩放、拖动地图，或用左上角菜单定位。时间按演示速度压缩，1× 下 1 秒对应 24 秒模拟时间。重置会恢复初始参数并清空本轮记录。</p>

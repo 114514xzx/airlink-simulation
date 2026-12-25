@@ -272,9 +272,18 @@ export function mapEngine(el,canvas,live,refs,fail){
         if(d.mode==='land'||d.mode==='standby'||(!active&&(s.service||d.done||s.phase==='abort'||s.phase==='clear'||level(p.flow)!==2)))return
         let dest
         if(returning){
-          const a=project(position(s,d)),b=project(recoveryTarget(s,d,p))
+          const a=project(position(s,d)),b=project(recoveryTarget(s,d))
           a[1]-=36*d.alt
           if(Math.hypot(a[0]-b[0],a[1]-b[1])<15)return
+          if(!d.toService&&Math.hypot(b[0]-truck[0],b[1]-truck[1])>55){
+            // Show the predicted meeting point on the road, separate from T-01.
+            ctx.save()
+            ctx.fillStyle='#081f30';ctx.strokeStyle=col;ctx.lineWidth=2
+            ctx.beginPath();ctx.arc(b[0],b[1],6,0,Math.PI*2);ctx.fill();ctx.stroke()
+            ctx.fillStyle=col;ctx.beginPath();ctx.arc(b[0],b[1],2,0,Math.PI*2);ctx.fill()
+            ctx.restore()
+            rings(b,col,17,2)
+          }
           dest=[a,b]
         }else{
           const pa=d.mode==='out'||d.mode==='work'?d.path:(paths[i]??=flightPath(current,i,p))
@@ -312,7 +321,7 @@ export function mapEngine(el,canvas,live,refs,fail){
         }
         xy[1]-=36*d.alt+3*Math.sin(t*2.8+i)
         if(d.mode==='standby'){xy[0]+=(i-1)*62;xy[1]-=48}
-        if(s.service&&d.mode==='return'&&parked(s)&&(xy[0]<0||xy[1]<head)){
+        if(d.toService&&d.mode==='return'&&parked(s)&&(xy[0]<0||xy[1]<head)){
           const [bx,by]=project(serviceBay)
           const x=clamp(bx,270,screen-272)+(i-1)*164,y=head+118
           ctx.save();ctx.translate(x,y)
