@@ -1,5 +1,5 @@
 const fs=require('node:fs'),path=require('node:path')
-const files=['src/components/LICENCE.md','src/components/reactbits-license.md','assets/fonts/LICENSE']
+const files=['src/magicui/LICENSE.md','assets/icons-LICENSE','assets/fonts/LICENSE']
 const pkgs=Object.entries(JSON.parse(fs.readFileSync('package-lock.json','utf8')).packages)
 for(const [folder,meta] of pkgs)if(folder&&!meta.dev&&fs.existsSync(folder)){
   const name=fs.readdirSync(folder).find(n=>/^licen[sc]e(\.(md|txt))?$/i.test(n))

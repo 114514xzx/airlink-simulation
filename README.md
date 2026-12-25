@@ -34,7 +34,8 @@
 - `src/map.js` 管理 Leaflet 图层、车流、风场与巡查扫描。坐标由 zoom 12 的 Web Mercator 瓦片换算为经纬度。
 - `src/streets.js` 渲染路网。离线数据 `assets/streets.json` 由 `node tools/streets.mjs` 从地形工具缓存的 88 块 zoom 14 矢量数据生成。用 `node tools/street-check.cjs` 验证联网、断网、HTTP 403 和拦截图片四种情况。
 - `src/ScoutView.jsx`、`src/scoutScene.js`、`src/scoutCanvas.js` 管理巡查窗口、Three.js 场景和软件渲染。用 `node tools/scout-check.cjs` 检查巡查至配送的切换，用 `node tools/scout-flow.cjs` 检查车流和强风联动，加 `--software` 可检查无 WebGL 场景。
-- `src/main.jsx` 和 `src/styles.css` 负责界面。顶栏使用 [Motion Primitives Segmented Control](https://motion-primitives.com/docs/animated-background) 的 AnimatedBackground，按示例使用 8px 内外圆角、2px 内边距及 0.2 秒滑动，采用与地图面板一致的深色毛玻璃和薄荷绿选中态。Base UI 处理键盘导航，Animate UI 负责面板切换，聚光效果来自 React Bits，常规控件使用 Ant Design。
+- `src/main.jsx` 组织仿真视图，`src/controls.jsx` 用 Motion 的 HTML 元素、原生范围输入与对话框组合控件。顶栏保留 8px 内外圆角、2px 内边距和 0.2 秒滑动，方向键与 Home、End 可切换视图。面板、涟漪按钮、数字和入场过渡使用 `src/magicui/`，针对离线样式和动态参数做了适配。
+- 在「交通路况」中悬停曲线查看车流与模拟车速，点击曲线可设定流量。拖动「车机编队」左侧的手柄可调整显示顺序，或用空格选中、方向键移动、空格放下。提示出现时可撤销，调度顺序保持不变。用 `node tools/motion-check.cjs` 检查这些交互、菜单和对话框。
 - `assets/` 包含可直接编译的地形、路网、图标模型渲染及字体子集。构建时不需要 Python、Blender、外部地图服务或原始 CFD 文件。
 - `tools/` 包含可选的资源生成与浏览器检查脚本。要运行页面验收，可执行 `npm ci --prefix tools`，再用已安装 Chrome 的电脑执行 `node tools/verify.cjs`。另有 `node tools/desktop-check.cjs`（顶栏、跟车、出口外会合）、`node tools/check.cjs 1440x900 1920x1080`、`node tools/online.cjs` 和 `node tools/interaction.cjs`。请在构建结束后执行，以免测试刷新时文件被重新生成。
 - 如需重建素材，`tools/vehicles.py` 使用 Python 3.11 和 bpy 4.3，`tools/fonts.py` 使用 fonttools、brotli 和 tools 的字体包，`tools/terrain.py` 使用 Python 3.12、NumPy、SciPy、Pillow、Shapely 与 mapbox-vector-tile。重建地形需联网并在 tools 下创建 cache 目录。预制地图已经包含在 assets 中。
@@ -44,5 +45,5 @@
 - [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)（ODbL），[OpenFreeMap](https://openfreemap.org/quick_start/) 与 [© OpenMapTiles](https://openmaptiles.org/)。在线及离线街道图均使用 OpenFreeMap 提供的矢量数据。内置路网及地名数据按 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 提供，原始矢量瓦片以 Base64 编码保存在 `assets/streets.json` 的 `tiles` 字段中。
 - [Mapzen Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/)，2026-12-24 访问。Global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey.
 - [Open-Meteo](https://open-meteo.com/) 模型天气数据，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 标注，导入后风速保留一位小数。
-- [Animate UI](https://animate-ui.com/)、[React Bits](https://reactbits.dev/components/glass-surface)、[Motion Primitives](https://github.com/ibelick/motion-primitives)、[Ant Design](https://ant.design/)、[Leaflet](https://leafletjs.com/)、Lucide、Manrope 与 Noto Sans SC 等许可证随应用提供，详见 `THIRD_PARTY_NOTICES.txt`。请保留说明。
+- 界面使用 [Magic UI](https://github.com/magicuidesign/magicui/tree/3b75c0bc973ffd6d9b04701d5801f1dfe702e59a/apps/www/registry/magicui)、[Motion](https://github.com/motiondivision/motion)、[dnd kit](https://github.com/clauderic/dnd-kit)、[Sonner](https://github.com/emilkowalski/sonner)、[Recharts](https://github.com/recharts/recharts)。Leaflet 和 Three.js 分别负责地图和三维场景。Lucide 静态 SVG 图标、Manrope 与 Noto Sans SC 字体及依赖许可见 `THIRD_PARTY_NOTICES.txt`，请保留说明。
 

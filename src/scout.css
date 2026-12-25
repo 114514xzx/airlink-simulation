@@ -32,8 +32,8 @@
 .wide .camera-id b{padding-left:12px}
 .wide .map-return:hover{background:#0a222bcc!important;color:white!important;border-color:var(--mint)!important}
 .wide .angle{padding:4px}
-.angle .ant-segmented-item-label{line-height:34px;padding:0 18px;min-width:48px}
-.angle .ant-segmented-item-selected,.angle .ant-segmented-thumb{background:#ebfffef2;color:#0c2933;border-radius:9px;text-shadow:none}
+.angle .segment{line-height:34px;padding:0 18px;min-width:48px}
+.angle .segment-active{background:#ebfffef2;color:#0c2933;border-radius:9px;text-shadow:none}
 .wide .camera-road{font-size:14px;color:#f5fcff;margin-bottom:8px}
 .wide .camera-data{font-size:22px;gap:18px}
 .wide .camera-data small{font-size:14px}
@@ -70,7 +70,7 @@
  .wide .camera-data small{font-size:11px}
  .wide .camera-data strong:last-child{display:none}
  .wide .grade{font-size:13px}
- .angle .ant-segmented-item-label{padding:0 8px;min-width:44px}
+ .angle .segment{padding:0 8px;min-width:44px}
  .camera-link{font-size:11px}
 }
 @media(max-width:365px){.wide .camera-road svg,.wide .camera-id b{display:none}.wide .camera-road{font-size:11px}}

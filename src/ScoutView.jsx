@@ -1,7 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react'
-import {Button,Segmented} from 'antd'
+import {Button,Segmented} from './controls'
 import {motion,useReducedMotion} from 'motion/react'
-import {Maximize2,Map as MapIcon,ScanLine,VideoOff,ChevronRight} from 'lucide-react'
+import {Maximize2,Map as MapIcon,ScanLine,VideoOff,ChevronRight} from './icons'
 import {level,speedFor,modeLabel} from './engine'
 import {scoutScene} from './scoutScene'
 import './scout.css'
@@ -25,7 +25,7 @@ export default function ScoutView({live,s,p}){
   useEffect(()=>{
     if(!expanded)return
     back.current?.focus({preventScroll:true})
-    const key=e=>{if(e.key==='Escape'&&!document.querySelector('.ant-modal-wrap:not([style*="display: none"]),.ant-drawer-open'))collapse()}
+    const key=e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open],.floating'))collapse()}
     window.addEventListener('keydown',key)
     return ()=>window.removeEventListener('keydown',key)
   },[expanded])

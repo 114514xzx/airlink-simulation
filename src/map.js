@@ -26,12 +26,14 @@ export function mapEngine(el,canvas,live,refs,fail){
   let street=false,timer,preview='',paths=[],scale=1,w=0,h=0,screen=0,vh=0
   const ctx=canvas.getContext('2d'),reduce=matchMedia('(prefers-reduced-motion: reduce)')
   function setBase(v){
+    if(v===street)return
     street=v
+    if(!reduce.matches)el.animate([{opacity:.55},{opacity:1}],{duration:320,easing:'ease-out'})
     if(street)online.addTo(map)
     else map.removeLayer(online)
   }
   let defaultZoom,head=0
-  function reset(){
+  function reset(animate=false){
     const compact=w>760&&w<=960
     const sx=Math.min(screen/670,vh/367,compact?(vh-245)/180:Infinity)
     const min=Math.max(w/1056,h/768)*1.002
@@ -42,7 +44,11 @@ export function mapEngine(el,canvas,live,refs,fail){
     map.setMinZoom(12+Math.log2(1.5*min))
     const k=2**(defaultZoom-12)/1.5
     const inset=Math.max(10,clearance-vh/2+111*k)
-    map.setView(toLL([(screen<480?605:594)+(w-screen)/2/k,705+((h-vh)/2-head-inset)/k]),defaultZoom,{animate:false})
+    const center=toLL([(screen<480?605:594)+(w-screen)/2/k,705+((h-vh)/2-head-inset)/k])
+    if(animate&&!reduce.matches){
+      if(Math.abs(defaultZoom-map.getZoom())>.001||map.getCenter().distanceTo(center)>5)
+        map.flyTo(center,defaultZoom,{duration:.45})
+    }else map.setView(center,defaultZoom,{animate:false})
     map.setMaxBounds(bounds)
   }
   function measure(){
@@ -267,7 +273,14 @@ export function mapEngine(el,canvas,live,refs,fail){
   }
   frame=requestAnimationFrame(animate)
   return {destroy(){cancelAnimationFrame(frame);clearTimeout(timer);ro.disconnect();map.remove()},reset,locate,setBase,
-    zoom(by){map.setZoomAround(L.point(screen/2,vh/2+head),clamp(map.getZoom()+by*.45,map.getMinZoom(),16),{animate:false})}}
+    zoom(by){
+      const anchor=L.point(screen/2,vh/2+head)
+      const z=clamp(map.getZoom()+by*.45,map.getMinZoom(),16)
+      if(map.getZoom()===z)return
+      const projected=map.project(map.containerPointToLatLng(anchor),z)
+      const center=map.unproject(projected.subtract(anchor.subtract(map.getSize().divideBy(2))),z)
+      map.flyTo(center,z,{animate:!reduce.matches,duration:.28})
+    }}
 }
 
 

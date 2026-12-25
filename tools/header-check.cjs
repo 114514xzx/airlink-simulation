@@ -28,7 +28,7 @@ const file=require('node:url').pathToFileURL(require('node:path').resolve('dist/
      await page.screenshot({path:'qa/'+width+'x'+height+'.png',fullPage:true})
    }
    await page.locator('.nav button').nth(2).click()
-   await page.locator('.extra .ant-segmented-item').last().click()
+   await page.locator('.extra .segment').last().click()
    await page.mouse.move(450,493);await page.waitForTimeout(780)
    await page.screenshot({path:'qa/wind.png'})
    await page.locator('.layer-btn').click()

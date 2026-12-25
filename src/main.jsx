@@ -1,15 +1,11 @@
-import '@ant-design/v5-patch-for-react-19'
 import React,{useState,useRef,useEffect} from 'react'
 import {createRoot} from 'react-dom/client'
-import {Button,ConfigProvider,Slider,Switch,Segmented,Dropdown,Select,Tooltip,Popover,Modal,Drawer,Timeline,Steps,theme,Empty,App as AntApp} from 'antd'
+import {Button,Tooltip,Segmented,Slider,Select,Switch,Dropdown,Popover,Dialog,Panel,Count,BlurFade,pop} from './controls'
+import {FleetOrder,SpeedCurve,Steps} from './instruments'
+import {toast,Toaster} from 'sonner'
+import {Symbols} from './icons'
 import {motion,AnimatePresence,MotionConfig,useReducedMotion} from 'motion/react'
-import {MapPinned,Route,Wind,CloudDownload,ChevronDown,RotateCcw,SlidersHorizontal,Drone,Car,ArrowUp,Package,Check,LocateFixed,Plus,Minus,Layers,TriangleAlert,MapPin,Maximize,Minimize,CircleHelp,Pause,Play,History,ChevronRight,Radio,Navigation,Waypoints,ShieldAlert,CheckCircle2} from 'lucide-react'
-import {AnimatedGroup} from './components/animated-group'
-import {AnimatedNumber} from './components/animated-number'
-import {Tabs} from '@animate-ui/react/primitives/base-ui/tabs'
-import {Tabs as BaseTabs} from '@base-ui/react/tabs'
-import {AnimatedBackground} from './components/animated-background'
-import SpotlightCard from './components/SpotlightCard'
+import {MapPinned,Route,Wind,CloudDownload,ChevronDown,RotateCcw,SlidersHorizontal,Drone,Car,ArrowUp,Package,Check,LocateFixed,Plus,Minus,Layers,TriangleAlert,MapPin,Maximize,Minimize,CircleHelp,Pause,Play,History,ChevronRight,Radio,Navigation,Waypoints,ShieldAlert,CheckCircle2} from './icons'
 import {mapEngine} from './map'
 import ScoutView from './ScoutView'
 import {defaults,dirs,colors,jobs,names,limit,stops,STEP,level,speedFor,blank,stamp,start,tick,modeLabel,truckLabel,truckPosition,inYard,snapshot,position,onRoad,toLL,flightPath,airSpeed,targets,note} from './engine'
@@ -27,21 +23,8 @@ const layerNames={traffic:'交通流量',flights:'飞行航线',wind:'风场粒�
 const units=['G70 福银高速','前方路况巡查','汤院村 · 物资配送','梧桐下村 · 物资配送']
 const bearing=deg=>dirs[Math.round(deg/45)%8]
 const primary='#43e7c5'
-const themeData={
-  algorithm:theme.darkAlgorithm,
-  token:{colorPrimary:primary,colorInfo:primary,colorBgElevated:'#182430',colorText:'#f1f6fb',colorTextSecondary:'#a9b8c8',
-    colorBorder:'#344351',colorBorderSecondary:'#2d3a47',colorBgContainer:'#111b27',borderRadius:9,controlHeight:38,
-    fontFamily:'Manrope,NotoLocal,"Microsoft YaHei","PingFang SC",sans-serif',fontSize:14},
-  components:{Button:{primaryColor:'#082c29',colorPrimary:primary,colorPrimaryHover:'#74f5d9',colorPrimaryActive:'#28c5ac',defaultShadow:'none'},
-    Switch:{colorPrimary:primary,colorPrimaryHover:'#69f2d4',handleBg:'#f1fffc'},
-    Tabs:{itemSelectedColor:primary,inkBarColor:primary,itemColor:'#a4b2c2',itemHoverColor:'#edfaff',horizontalItemGutter:30},
-    Slider:{handleSize:14,handleSizeHover:16,handleLineWidth:3,handleLineWidthHover:4,railSize:5,railBg:'#354450',railHoverBg:'#4e6276',
-      trackBg:primary,trackHoverBg:primary,handleColor:primary,handleActiveColor:primary},
-    Segmented:{trackBg:'#0c1521',itemSelectedBg:'#263948',itemSelectedColor:primary},Select:{optionSelectedBg:'#1d4647'}}
-}
-
 function IconBtn({title,icon:Icon,...props}){
-  return <Tooltip title={title}><Button type="text" aria-label={title} icon={<Icon size={19}/>} {...props}/></Tooltip>
+  return <Tooltip title={title}><Button type="text" aria-label={title} icon={<Icon key={title} size={19} initial={{opacity:.5,scale:.8}} animate={{opacity:1,scale:1}} transition={pop}/>} {...props}/></Tooltip>
 }
 function Brand(){
   return <div className="brand"><svg viewBox="0 0 48 40" aria-hidden="true"><defs><linearGradient id="wing" x2="1" y2="1"><stop stopColor="#7affdf"/><stop offset="1" stopColor="#16d6bb"/></linearGradient></defs><path fill="url(#wing)" d="M1 29 18 4h11L12 29zM14 35 35 4h11L25 35z"/><path fill="#ecfffc" d="M30 35 45 13l2 12-7 10z"/></svg><b>翼路智联</b><span>车机协同仿真平台</span></div>
@@ -51,45 +34,39 @@ function Clock(){
   useEffect(()=>{const timer=setInterval(()=>set(new Date()),1000);return ()=>clearInterval(timer)},[])
   return <time>{now.toTimeString().slice(0,8)}</time>
 }
-function Header({tab,open}){
+function Header({tab,open,change}){
   const reduced=useReducedMotion()
   const [full,setFull]=useState(false)
   useEffect(()=>{const fn=()=>setFull(!!document.fullscreenElement);document.addEventListener('fullscreenchange',fn);return ()=>document.removeEventListener('fullscreenchange',fn)},[])
   return <header>
-    <Brand/>
-    <BaseTabs.List className="nav" aria-label="仿真视图" activateOnFocus>
-      <AnimatedBackground defaultValue={tab} className="nav-selection"
-        transition={{ease:'easeInOut',duration:reduced?0:0.2}}>
-        {tabs.map(([key,label,Icon])=><Tabs.Tab key={key} value={key} data-id={key} className="nav-option">
-          <Icon size={17} aria-hidden="true"/>{label}
-        </Tabs.Tab>)}
-      </AnimatedBackground>
-    </BaseTabs.List>
+    <BlurFade delay={.035} duration={.32}><Brand/></BlurFade>
+    <Segmented className="nav" aria-label="仿真视图" options={tabs.map(([value,label,Icon])=>({value,
+      label:<><Icon size={17} animate={tab===value&&!reduced?{rotate:[-7,4,0],scale:[.88,1.1,1]}:{rotate:0,scale:1}} transition={{duration:.3}}/>{label}</>
+    }))} value={tab} onChange={change}/>
     <div className="head-tools"><span className="status"><i/>仿真模式</span><Clock/><div className="divider"/>
     <IconBtn title="任务日志" icon={History} onClick={()=>open('log')}/><IconBtn title="使用说明" icon={CircleHelp} onClick={()=>open('help')}/>
-    {document.fullscreenEnabled&&<IconBtn className="full" title={full?'退出全屏':'全屏'} icon={full?Minimize:Maximize} onClick={()=>full?document.exitFullscreen():document.documentElement.requestFullscreen()}/>}</div>
+    {document.fullscreenEnabled&&<IconBtn className="full" title={full?'退出全屏':'全屏'} icon={full?Minimize:Maximize} onClick={()=>(full?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>toast.error("浏览器未允许切换全屏"))}/>}</div>
   </header>
 }
 function Range({flow=false,p,update}){
   const val=flow?p.flow:p.wind
   const title=flow?'交通流量':'环境风速'
-  const reduced=useReducedMotion()
   return <div className={flow?'range flow':'range'}>
     <div className="field"><label>{flow?<Car/>:<Wind/>}{title}</label>
       <strong style={{color:flow?(level(val)===2?'var(--alert-ink,#ff7368)':trafficColors[level(val)]):val>=limit?'#ffbc52':primary}}>
-      {flow&&!reduced?<AnimatedNumber value={val} springOptions={{stiffness:320,damping:33}}/>:flow?val.toLocaleString():val.toFixed(1)}
+      <Count value={val} decimals={flow?0:1}/>
       <small>{flow?'辆/h':'m/s'}</small></strong>
     </div>
-    <Slider ariaLabelForHandle={title} min={flow?200:0} max={flow?2400:15} step={flow?50:.1} value={val}
-      onChange={v=>update(flow?{flow:v}:{wind:v})} tooltip={{formatter:v=>flow?v+' 辆/h':v+' m/s'}}/>
+    <Slider title={title} unit={flow?'辆/h':'m/s'} min={flow?200:0} max={flow?2400:15} step={flow?50:.1} value={val}
+      onChange={v=>update(flow?{flow:v}:{wind:v})}/>
     <div className="ticks">{(flow?['畅通','缓行','拥堵']:['0','5','10','15']).map(t=><span key={t}>{t}</span>)}</div>
   </div>
 }
 function Direction({dir}){
-  return <span className="direction"><ArrowUp size={16} style={{transform:'rotate('+(dir+180)+'deg)'}}/>{bearing(dir)}风</span>
+  return <span className="direction"><ArrowUp size={16} animate={{rotate:dir+180}} transition={{type:'spring',stiffness:200,damping:24}}/>{bearing(dir)}风</span>
 }
 function Params({p,s,update,reset,tab}){
-  return <SpotlightCard spotlightColor="#69fce0" intensity={.125} spotlightSize={255} softness={.8} borderGlow={.5} flare={false} className="panel settings">
+  return <Panel className="settings">
     <div className="title"><h2><SlidersHorizontal/>仿真参数</h2>
       <Button type="text" className="reset" onClick={reset} icon={<RotateCcw size={15}/>}>重置</Button>
     </div>
@@ -98,41 +75,41 @@ function Params({p,s,update,reset,tab}){
     <div className="field"><label><Navigation/>风向</label>
       <Select aria-label="风向" className="wind-dir" value={p.dir} onChange={dir=>update({dir})} options={[...(p.dir%45?[p.dir]:[]),...dirs.map((_,i)=>i*45)].map(dir=>({value:dir,label:<Direction dir={dir}/>}))}/>
     </div>
-    <div className="field auto"><label><Waypoints/>自动调度<Tooltip title="发现拥堵后自动巡查，确认拥堵后派出两架配送机。关闭后需手动确认放飞。"><CircleHelp className="hint" tabIndex={0}/></Tooltip></label>
-      <Switch aria-label="自动调度" checked={p.auto} onChange={auto=>update({auto})}/></div>
-  </SpotlightCard>
+    <div className="field auto"><label><Waypoints/>自动调度<Tooltip title="发现拥堵后自动巡查，确认拥堵后派出两架配送机。关闭后需手动确认放飞。"><CircleHelp className="hint" tabIndex={0} role="img" aria-hidden={false} aria-label="自动调度说明"/></Tooltip></label>
+      <Switch aria-label="自动调度" checked={p.auto} onChange={auto=>{update({auto});toast(auto?'已开启自动调度':'已切换至手动确认',{id:'dispatch'})}}/></div>
+  </Panel>
 }
-function Fleet({s,open}){
+function Fleet({s,open,order,setOrder}){
   const reduced=useReducedMotion()
-  return <SpotlightCard spotlightColor="#69fce0" intensity={.125} spotlightSize={255} softness={.8} borderGlow={.5} flare={false} className="panel fleet"><div className="title"><h2><Drone/>车机编队</h2><span className="count">1 车 <i/> 3 机</span></div>
-    <AnimatedGroup preset={reduced?'fade':'blur-slide'} className="vehicles">
+  return <Panel className="fleet"><div className="title"><h2><Drone/>车机编队</h2><span className="count">1 车 <i/> 3 机</span></div>
+    <FleetOrder order={order} setOrder={setOrder}>
     {names.map((id,i)=>{
       const d=s.drones[i-1],status=i?modeLabel(d):truckLabel(s)
       const busy=i&&d.mode!=='aboard'
-      return <Button type="text" className="vehicle" key={id} onClick={()=>open(i)}>
+      return <motion.button type="button" whileHover={{x:2}} whileTap={{scale:.97}} className="vehicle" key={id} onClick={()=>open(i)}>
         <img src={pics[i]} alt=""/>
         <div className="vinfo"><b>{id} <span>{jobs[i]}</span></b><small>{busy?d.speed.toFixed(1)+' m/s · '+(i===1?'巡查':stops[i-2].name):i===0&&s.phase!=='ready'?(inYard(s)?'模拟接驳场':Math.round(s.truckSpeed)+' km/h · '+(s.ramp?'出口匝道':'G70')):units[i]}</small></div>
         <span className="state" style={{color:busy?colors[i]:i&&!d.done?'#bbcad9':primary}}><i/><motion.span key={status} initial={reduced?false:{opacity:0,y:4}} animate={{opacity:1,y:0}} transition={{duration:.25}}>{status}</motion.span></span>
         <ChevronRight className="detail" size={15}/>
-      </Button>
-    })}</AnimatedGroup>
-  </SpotlightCard>
+      </motion.button>
+    })}</FleetOrder>
+  </Panel>
 }
 function RoadPanel({s,p,update}){
   const lv=level(p.flow)
-  return <SpotlightCard spotlightColor="#69fce0" intensity={.125} spotlightSize={255} softness={.8} borderGlow={.5} flare={false} className="panel extra">
+  return <Panel className="extra traffic-extra">
     <div className="title"><h2><Route/>路段模拟</h2><span style={{color:trafficColors[lv]}}>{trafficNames[lv]}</span></div>
     <p>G70 福银高速 · 闽江沿线</p>
-    <div className="readout">路段车速 <b>{speedFor(p.flow)} <small>km/h</small></b></div>
-    <Segmented block size="large" value={lv} onChange={i=>update({flow:[650,1300,1850][i]})} options={trafficNames.map((label,value)=>({label,value}))}/>
+    <div className="readout">路段车速 <b><Count value={speedFor(p.flow)}/> <small>km/h</small></b></div>
+    <SpeedCurve flow={p.flow} color={trafficColors[lv]} onChange={flow=>update({flow})}/>
+    <Segmented aria-label="模拟路况" value={lv} onChange={i=>update({flow:[650,1300,1850][i]})} options={trafficNames.map((label,value)=>({label,value}))}/>
     <div className="field"><label>监测路段</label><Select className="section-select" aria-label="监测路段" value={p.point} disabled={!['ready','end'].includes(s.phase)} onChange={point=>update({point})}
       options={['南下村附近','大目埕村附近','源口村附近'].map((label,i)=>({label,value:[626,680,749][i]}))}/></div>
     <p className="explain">{!['ready','end'].includes(s.phase)?'本轮监测位置已锁定，可随时调整车流。':'车流达到 1,600 辆/h 时，触发拥堵识别。'}</p>
-  </SpotlightCard>
+  </Panel>
 }
 function WindPanel({s,p,update}){
   const [loading,setLoading]=useState(false)
-  const {message}=AntApp.useApp()
   const request=useRef(null)
   useEffect(()=>()=>request.current?.abort(),[])
   async function getWeather(){
@@ -147,24 +124,24 @@ function WindPanel({s,p,update}){
       if(!response.ok)throw new Error('weather')
       const {current}=await response.json()
       if(!Number.isFinite(current.wind_speed_10m)||!Number.isFinite(current.wind_direction_10m)||!current.time)throw new Error('missing')
-      if(current.wind_speed_10m>15){message.warning('当地风速超过滑块量程，已保留当前参数');return}
+      if(current.wind_speed_10m>15){toast.warning('当地风速超过滑块量程，已保留当前参数');return}
       const next={wind:Math.round(current.wind_speed_10m*10)/10,dir:Math.round(current.wind_direction_10m)%360,weather:current.time.replace('T',' ').slice(5)}
-      if(!controller.signal.aborted)update(next)
+      if(!controller.signal.aborted){update(next);toast.success('已导入当地风况')}
     }catch(e){
-      if(!controller.signal.aborted||controller.signal.reason==='timeout')message.warning('暂时无法读取当地风况，已保留当前参数')
+      if(!controller.signal.aborted||controller.signal.reason==='timeout')toast.warning('暂时无法读取当地风况，已保留当前参数')
     }finally{
       clearTimeout(timeout);setLoading(false)
     }
   }
-  return <SpotlightCard spotlightColor="#69fce0" intensity={.125} spotlightSize={255} softness={.8} borderGlow={.5} flare={false} className="panel extra">
+  return <Panel className="extra">
     <div className="title"><h2><Wind/>风场模拟</h2><span style={{color:p.wind>=limit?'#ffc066':primary}}>{p.wind>=limit?'暂停放飞':'风速未超限'}</span></div>
     <div className="windrow"><div className="rose">N<motion.span animate={{rotate:p.dir+180}} transition={{type:'spring',damping:20}}><ArrowUp size={38}/></motion.span></div>
       <div><b>{p.wind?bearing(p.dir)+'风 · '+p.dir+'°':'静风'}</b><p>{p.weather||'模拟来风方向'}</p></div>
       <Tooltip title="联网读取监测路段附近的 Open-Meteo 10 米模型风，保留一位小数"><Button className="weather" size="small" loading={loading} icon={<CloudDownload size={15}/>} onClick={getWeather}>当地风况</Button></Tooltip></div>
-    <Segmented block size="large" value={p.wind===0?0:p.wind>=10?2:1} onChange={v=>update({wind:[0,4.5,12][v]})} options={['静风','常风','强风'].map((label,value)=>({label,value}))}/>
+    <Segmented aria-label="模拟风力" value={p.wind===0?0:p.wind>=10?2:1} onChange={v=>update({wind:[0,4.5,12][v]})} options={['静风','常风','强风'].map((label,value)=>({label,value}))}/>
     <div>{stops.map((st,i)=><div key={st.name} className="wind-item">{st.name} · 去程初始地速<b>{airSpeed(truckPosition(s),flightPath(truckPosition(s),i+1,p).points[1],p,false).toFixed(1)} m/s</b></div>)}</div>
     <small>{p.weather?<><a target="_blank" rel="noreferrer" href="https://open-meteo.com/">Open-Meteo</a> · 监测路段附近 10 米模型风</>:'风速达到 10 m/s 时暂停放飞。此值仅用于演示。'}</small>
-  </SpotlightCard>
+  </Panel>
 }
 function Playback({s,p,toggle,replay,update,release}){
   const done=s.phase==='end',ready=s.phase==='ready'
@@ -176,16 +153,15 @@ function Playback({s,p,toggle,replay,update,release}){
       {s.pending&&<Button size="small" type="primary" onClick={release}>{s.phase==='detect'?'派出巡查机':'确认配送'}</Button>}
     </motion.div>}</AnimatePresence>
     <motion.div className="playbar panel" initial={{opacity:0,y:16}} animate={{opacity:1,y:0}} transition={{type:"spring",stiffness:170,damping:21}}>
-      <Button type="primary" size="large" className="play" icon={s.running?<Pause fill="currentColor" size={17}/>:<Play size={17} fill="currentColor"/>} onClick={toggle}>
-        {ready?'开始仿真':done?'再次仿真':s.running?'暂停仿真':'继续仿真'}</Button>
+      <Button type="primary" size="large" className="play" icon={<motion.span className="play-icon" key={"icon-"+s.running} initial={{rotate:-32,scale:.6}} animate={{rotate:0,scale:1}}>{s.running?<Pause fill="currentColor" size={17}/>:<Play size={17} fill="currentColor"/>}</motion.span>} onClick={toggle}>
+        <motion.span key={ready?'start':done?'done':String(s.running)} initial={{opacity:0,y:4}} animate={{opacity:1,y:0}}>{ready?'开始仿真':done?'再次仿真':s.running?'暂停仿真':'继续仿真'}</motion.span></Button>
       <IconBtn title="回到起点" icon={RotateCcw} onClick={replay}/>
       <div className="divider"/>
-      <Steps className="steps" size="small" current={done?5:s.step} responsive={false} labelPlacement="vertical"
-        progressDot items={STEP.map((title,i)=>({title,status:done&&!s.confirmed&&i>0?'wait':undefined}))}/>
+      <Steps s={s}/>
       <span className="mobile-step">{done?'已结束':STEP[s.step]}</span>
       <div className="timing"><span>{stamp(s.time)}</span>
-        <Dropdown menu={{items:[.5,1,2,4].map(key=>({key:String(key),label:key+'×'})),onClick:e=>update({speed:+e.key})}} trigger={['click']}>
-          <Button type="text" aria-label="仿真倍速">{p.speed}× <ChevronDown size={14}/></Button></Dropdown>
+        <Dropdown align="end" width={115} items={[.5,1,2,4].map(value=>({value,label:value+'×'}))} value={p.speed} onChange={speed=>update({speed})}>
+          <Button type="text" aria-label="仿真倍速"><motion.span key={p.speed} initial={{y:4,opacity:0}} animate={{y:0,opacity:1}}>{p.speed}×</motion.span> <ChevronDown size={14}/></Button></Dropdown>
       </div>
     </motion.div>
   </>
@@ -197,7 +173,7 @@ function MapUI({s,p,open,engine,nodes,layers,setLayers,tab,change}){
   const options=['全局视野','运输货车','拥堵监测点',...stops.map(a=>a.name)]
   const points=[null,truckPosition(s),...targets(p)]
   const layerBox=<div className="layers">
-    <Segmented block value={+layers.street} options={[{value:0,label:'山地地形'},{value:1,label:'在线街道'}]} onChange={v=>{engine.current.setBase(!!v);setLayers({...layers,street:!!v})}}/>
+    <Segmented aria-label="底图" value={+layers.street} options={[{value:0,label:'山地地形'},{value:1,label:'在线街道'}]} onChange={v=>{engine.current.setBase(!!v);setLayers({...layers,street:!!v})}}/>
     {Object.entries(layerNames).map(([id,text])=><div className="field" key={id}>{text}
       <Switch aria-label={text} disabled={id===tab} checked={id===tab||layers[id]} onChange={v=>setLayers({...layers,[id]:v})}/>
     </div>)}
@@ -205,21 +181,21 @@ function MapUI({s,p,open,engine,nodes,layers,setLayers,tab,change}){
   return <>
     <div className="map-ui">
       <div className="map-top">
-        <Dropdown trigger={['click']} menu={{items:options.map((label,i)=>({label,key:i})),onClick:e=>+e.key?engine.current.locate(points[+e.key],true):engine.current.reset()}}>
+        <Dropdown items={options.map((label,value)=>({label,value}))} onChange={i=>i?engine.current.locate(points[i],true):engine.current.reset(true)}>
           <Button className="glass place" icon={<MapPin size={18}/>}>福州 · 闽江沿线 <ChevronDown size={15}/></Button>
         </Dropdown>
-        <Popover trigger="click" placement="bottomLeft" content={layerBox}>
+        <Popover content={layerBox}>
           <Button className="glass layer-btn" icon={<Layers size={18}/>} aria-label="地图图层"><span>图层</span></Button>
         </Popover>
       </div>
       <div className="compass" title="地图正北"><b>N</b><svg viewBox="0 0 36 48" aria-hidden="true"><path d="m18 1 11 28-11-6-11 6z" fill="#eef8ff"/><path d="m18 47 11-18-11-6-11 6z" fill="#647c91"/></svg></div>
       <div className="zoom glass"><IconBtn title="放大地图" icon={Plus} onClick={()=>engine.current.zoom(1)}/><IconBtn title="缩小地图" icon={Minus} onClick={()=>engine.current.zoom(-1)}/>
-        <IconBtn title="恢复全局视野" icon={LocateFixed} onClick={()=>engine.current.reset()}/></div>
+        <IconBtn title="恢复全局视野" icon={LocateFixed} onClick={()=>engine.current.reset(true)}/></div>
       <div className="legend glass">
         {trafficNames.map((l,i)=><span key={l}><i style={{background:trafficColors[i]}}/>{l}</span>)}<em/>
         <span><u/>巡查航线</span><span><u/>配送航线</span>
       </div>
-      <button className="attrib" onClick={()=>open('sources')}>© OpenStreetMap · OpenFreeMap · © OpenMapTiles{layers.street?'':' · USGS'}</button>
+      <motion.button whileHover={{opacity:.8}} whileTap={{scale:.98}} className="attrib" onClick={()=>open('sources')}>© OpenStreetMap · OpenFreeMap · © OpenMapTiles{layers.street?'':' · USGS'}</motion.button>
     </div>
     <div className="markers">
       {stops.map(({name},i)=>{
@@ -252,10 +228,13 @@ function Details({open,close,s,p,engine}){
   const pt=d?position(s,d):truckPosition(s)
   const [lat,lng]=toLL(pt)
   return <>
-    <Drawer width={386} placement="right" title="任务日志" open={open==='log'} onClose={close}>
-      {s.logs.length?<Timeline items={s.logs.map((l,i)=>({color:i?'#485d71':primary,children:<div className="log"><b>{l.time}</b> {l.msg}</div>}))}/>:<Empty description="开始仿真后，这里会记录调度事件"/>}
-    </Drawer>
-    <Modal open={idx!==-1} title="编队详情" footer={null} onCancel={close} width={392} centered>
+    <Dialog drawer title="任务日志" open={open==='log'} close={close}>
+      {s.logs.length?<ol className="timeline">{s.logs.map((l,i)=>
+        <motion.li layout="position" key={s.logs.length-i} className="log" initial={{opacity:0,x:12}} animate={{opacity:1,x:0}} transition={{duration:.22,delay:Math.min(i,6)*.035}}>
+          <b>{l.time}</b>{l.msg}
+        </motion.li>)}</ol>:<p className="empty">开始仿真后，这里会记录调度事件</p>}
+    </Dialog>
+    <Dialog open={idx!==-1} title="编队详情" close={close}>
       {idx!==-1&&<div className="vehicle-detail">
         <img src={pics[idx]} alt={jobs[idx]}/>
         <h2>{names[idx]} · {jobs[idx]}</h2>
@@ -267,8 +246,8 @@ function Details({open,close,s,p,engine}){
         <div>当前位置<b>{lat.toFixed(4)}° N · {lng.toFixed(4)}° E</b></div>
         <Button type="primary" block icon={<LocateFixed size={16}/>} onClick={()=>{engine.current.locate(pt,true);close()}}>在地图上定位</Button>
       </div>}
-    </Modal>
-    <Modal open={open==='help'||open==='sources'} title={open==='help'?'演示说明':'地图来源'} onCancel={close} footer={null} centered>
+    </Dialog>
+    <Dialog open={open==='help'||open==='sources'} title={open==='help'?'演示说明':'地图来源'} close={close}>
       <article>
       {open==='help'&&<>
         <h3>货车受阻后，三架无人机如何协作？</h3>
@@ -281,7 +260,7 @@ function Details({open,close,s,p,engine}){
       <p>地图数据来自 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>（ODbL），离线地形使用 <a href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a> · <a href="https://openmaptiles.org" target="_blank" rel="noreferrer">© OpenMapTiles</a> 矢量路网。街道图优先显示本地路网，联网时由 OpenFreeMap 更新可见区域。</p>
       <p><a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noreferrer">Mapzen Terrain Tiles</a> · Global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey.</p>
       </article>
-    </Modal>
+    </Dialog>
   </>
 }
 
@@ -290,13 +269,20 @@ function Platform(){
   const [s,setS]=useState(()=>snapshot(live.current.s,defaults))
   const [p,setP]=useState({...defaults})
   const [tab,setTab]=useState('main'),[dialog,open]=useState(null),[layers,setLayerState]=useState(live.current.layers)
+  const [order,setOrder]=useState(names)
   const engine=useRef(),nodes=useRef({}),el=useRef(),canvas=useRef()
-  const {message}=AntApp.useApp()
   const refresh=()=>setS(snapshot(live.current.s,live.current.p))
-  function setLayers(v){live.current.layers=v;setLayerState(v)}
+  const reduced=useReducedMotion()
+  function revealLayer(){
+    if(!reduced)canvas.current.animate([{opacity:.48},{opacity:1}],{duration:260,easing:'ease-out'})
+  }
+  function setLayers(v){
+    if(v.street===live.current.layers.street)revealLayer()
+    live.current.layers=v;setLayerState(v)
+  }
   useEffect(()=>{
     engine.current=mapEngine(el.current,canvas.current,live,nodes,()=>{
-      message.info('在线街道暂不可用，已使用内置街道路网')
+      toast.info('在线街道暂不可用，已使用内置街道路网')
     })
     let handle,prev=performance.now(),last=0
     function loop(now){
@@ -320,15 +306,21 @@ function Platform(){
       note(curr.s,next.wind>=limit?'风速达到放飞限制':'风速已降至放飞阈值以下')
     curr.p=next;setP(next);refresh()
   }
-  function change(key){live.current.tab=key;setTab(key);engine.current.reset()}
-  function replay(){live.current.s=blank();refresh();engine.current.reset()}
+  function change(key){
+    if(key!==live.current.tab)revealLayer()
+    live.current.tab=key;setTab(key);engine.current.reset(true)
+  }
+  function replay(silent=false){
+    live.current.s=blank();refresh();engine.current.reset(true)
+    if(silent!==true)toast('已回到起点，保留仿真参数',{id:'replay'})
+  }
   function reset(){
-    replay();update(defaults);message.success('已恢复默认参数和起点',1.2)
+    toast.dismiss("fleet");replay(true);setOrder(names);update(defaults);toast.success('已恢复默认参数和起点',{id:'reset'})
   }
   function toggle(){
     const m=live.current
-    if(m.s.phase==='end')replay()
-    if(m.s.phase==='ready'){start(m.s);engine.current.reset()}
+    if(m.s.phase==='end')replay(true)
+    if(m.s.phase==='ready'){start(m.s);engine.current.reset(true)}
     else m.s.running=!m.s.running
     refresh()
   }
@@ -336,11 +328,13 @@ function Platform(){
   useEffect(()=>{
     if(s.phase==='deliver'){
       if(live.current.tab!=='main')change('main')
-      else engine.current.reset()
+      else engine.current.reset(true)
     }
   },[s.phase])
-  return <Tabs.Root value={tab} onValueChange={change} className={layers.street?"shell street":"shell"}>
-    <Header {...{tab,open}}/>
+  return <div className={layers.street?"shell street":"shell"}>
+    <Symbols/>
+    <Toaster theme="dark" position="top-center" offset={74} duration={2100} visibleToasts={2} toastOptions={{className:'air-toast'}}/>
+    <Header {...{tab,open,change}}/>
     <main>
       <div className={"world layer-"+tab}>
         <div className="leaf" ref={el} aria-label="福州市闽江沿线交互地图"/>
@@ -352,18 +346,16 @@ function Platform(){
       </div>
       <aside>
         <Params {...{s,p,tab,update,reset}}/>
-        <div className="module">
-          <Tabs.Panel value="main"><Fleet {...{s,open}}/></Tabs.Panel>
-          <Tabs.Panel value="traffic"><RoadPanel {...{s,p,update}}/></Tabs.Panel>
-          <Tabs.Panel value="wind"><WindPanel {...{s,p,update}}/></Tabs.Panel>
+        <div className="module" role="tabpanel" id="module" aria-labelledby={'tab-'+tab}>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div key={tab} className="module-body" initial={{opacity:0,x:10}} animate={{opacity:1,x:0}} exit={{opacity:0,x:-8}} transition={{duration:.15}}>
+              {tab==='main'?<Fleet {...{s,open,order,setOrder}}/>:tab==='traffic'?<RoadPanel {...{s,p,update}}/>:<WindPanel {...{s,p,update}}/>}
+            </motion.div>
+          </AnimatePresence>
         </div>
       </aside>
       <Details open={dialog} close={()=>open(null)} {...{s,p,engine}}/>
     </main>
-  </Tabs.Root>
+  </div>
 }
-createRoot(document.getElementById('root')).render(<ConfigProvider theme={themeData} button={{autoInsertSpace:false}}>
-  <MotionConfig reducedMotion="user"><AntApp><Platform/></AntApp></MotionConfig>
-</ConfigProvider>)
-
-
+createRoot(document.getElementById('root')).render(<MotionConfig reducedMotion="user"><Platform/></MotionConfig>)
