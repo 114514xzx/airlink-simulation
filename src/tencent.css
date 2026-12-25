@@ -1,0 +1,144 @@
+/* The Tencent street tiles are light. Scope the palette to this map only.
+   Menus and tooltips are mounted in a portal outside the application shell. */
+body:has(.shell.tencent){
+  color-scheme:light;
+  --ink:#152c3a;
+  --secondary:#485e70;
+  --muted:#566b7b;
+  --mint:#007a70;
+  --tint:#def5ef;
+  --line:#264b651f;
+  --soft:#65849712;
+  --edge-light:inset 0 1px 0 #fff,0 1px 3px #1834490b,0 7px 24px -6px #20435c28;
+}
+.shell.tencent{
+  --pane-glass:linear-gradient(128deg,#ffffffef,#f9fcffda);
+  --pane-filter:blur(24px) saturate(125%);
+  --rim:#ffffffeb;
+  --free:#087c62;--slow:#985309;--jam:#c33832;--alert-ink:var(--jam);
+  --idle:#586e7d;--unit-1:#9a570d;--unit-2:#007e72;--unit-3:#235fbe;
+  color:var(--ink);
+}
+.tencent .world:after{
+  background:linear-gradient(to bottom,#ffffffbf 0,#ffffff80 48px,transparent 132px,transparent 82%,#f8fcff45);
+}
+.tencent header .brand,.tencent header .head-tools{
+  color:var(--ink);text-shadow:0 1px 2px white,0 0 6px #fff;
+}
+.tencent header .brand svg,.tencent header .head-tools svg{filter:none}
+.tencent .brand svg>path:last-child{fill:#037970}
+.tencent #wing stop:first-child{stop-color:#18bda1}
+.tencent #wing stop:last-child{stop-color:#008678}
+.tencent .brand>span,.tencent .status{color:#354c5d;border-color:#23486040}
+.tencent .status i{box-shadow:0 0 0 4px #0da89518}
+.tencent .head-tools .icon-only{color:#1d3a4b}
+.tencent .head-tools .icon-only:hover{background-color:#ffffff9c}
+.tencent .compass{color:var(--ink);text-shadow:0 1px 4px white}
+.tencent .compass svg{filter:drop-shadow(0 1px 3px #31556e52)}
+.tencent .compass path:first-child{fill:#236771}
+.tencent .compass path:last-child{fill:white}
+.shell.tencent :is(.nav,aside .magic.panel,.playbar,.map-top .glass,.zoom,.legend,.event){
+  background:var(--pane-glass);
+  border:1px solid var(--rim);
+  box-shadow:var(--edge-light);
+  backdrop-filter:var(--pane-filter);
+  -webkit-backdrop-filter:var(--pane-filter);
+}
+.tencent .nav,.tencent .legend,.tencent .event,.tencent .zoom,.tencent .map-top{color:#263e4f}
+.tencent .nav{background:#f4f8fbe6}
+.tencent .nav-option{color:var(--secondary)}
+.tencent .nav-option[aria-selected=true],.tencent .nav-option:hover:not([aria-selected=true]){color:#006f66}
+.tencent .nav .nav-selection{background:#fff;box-shadow:0 1px 6px #17304620,inset 0 0 0 1px #275d6710}
+.tencent .map-top .control:hover{background:#fff!important;color:var(--mint)}
+.tencent .map-top .glass[aria-pressed=true],.tencent .map-top .glass[aria-expanded=true]{
+  background:#ebfcf8f5;color:#006e63;border-color:#99d6c8;
+}
+.tencent .legend em{border-color:var(--line)}
+.tencent .legend i{filter:saturate(1.2) brightness(1.18)}
+.tencent .legend u:first-child{border-color:#c77a14}
+.tencent .legend span:last-child u{border-color:var(--mint)}
+.tencent .place svg:last-child,.tencent .icon-only,.tencent .dialog-content .title .close{color:var(--secondary)}
+.tencent .trip-source{background:#ffffffe6;color:#364d5e;box-shadow:0 1px 2px #31556e16}
+.tencent .control:not(.primary):not(:disabled):not(.scout-view *):hover,
+.tencent .vehicle:hover,.tencent .grip:hover{background-color:#14857412;color:#00685e}
+.tencent .control.primary{
+  background:#007e72;color:white;font-weight:650;
+  box-shadow:0 2px 5px #00554d16,inset 0 1px 0 #ffffff30;
+}
+.tencent .control.primary:hover{background:#006e64;color:white;filter:none;box-shadow:0 3px 12px #007e7230}
+.tencent .primary svg,.tencent .play-icon{color:inherit}
+.tencent .planner .title>b,.tencent .title h2 svg,.tencent .control[aria-expanded=true]{color:var(--mint)}
+.tencent .field label,.tencent .vinfo b span,.tencent .wind-item,.tencent .log,.tencent article,.tencent .vehicle-detail>div{color:#364e60}
+.tencent .panel .field label svg,.tencent .detail,.tencent .grip,.tencent .reset,
+.tencent .panel .vinfo small,.tencent .panel small,.tencent .count,.tencent .extra p,.tencent .ticks{color:var(--muted)}
+.tencent .vinfo{min-width:0}
+.tencent .vinfo small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tencent .vehicle img{filter:drop-shadow(0 3px 4px #28455b26)}
+.tencent .state{white-space:nowrap;flex-shrink:0}
+.tencent .fleet-row.lifting{background:#fff;box-shadow:var(--edge-light)}
+.tencent .planner-scroll,.tencent aside,.tencent .dialog-content{scrollbar-color:#78909e69 transparent}
+.tencent :is(.endpoints,.finder,.rest,.section-select,.wind-dir,.timing .control,.actions button,.weather){
+  background:#ffffffa8;color:var(--ink);border:1px solid var(--line);
+}
+.tencent .endpoints .control+.control{border-top:1px solid var(--line)}
+.tencent .endpoints i{background:#018e7f}
+.tencent .endpoints button+button i{background:#4079cb}
+.tencent .planner-scroll .notice,.tencent .event.warning,.tencent .event.warning svg,.tencent .report-link.sent{color:#965004}
+.tencent .planner .control.online-drive,.tencent .planner .control[aria-pressed=true]{
+  color:#00665e;background:var(--tint);border-color:#b4ddd4;
+}
+.tencent .finder input{color:var(--ink)}
+.tencent .finder input::placeholder{color:var(--muted)}
+.tencent .steps li{color:var(--muted)}
+.tencent .steps .current,.tencent .steps .finished{color:var(--mint)}
+.tencent .steps .dot{background:#b7c7d0;color:white}
+.tencent .steps :is(.finished,.current) .dot{background:var(--mint)}
+.tencent .step-halo{background:#008c7828;box-shadow:none}
+.tencent .step-track,.tencent .rail:not(.flow *){background:#d9e4ea}
+.tencent .flow .rail{background:linear-gradient(90deg,#18ba97,#81c976 40%,#f4af3a 63%,#ed534b)}
+.tencent .slide .thumb{box-shadow:0 1px 4px #00233235}
+.tencent .flow .thumb{border-color:#cd483c;background:white}
+.tencent .rose{background:var(--soft);border-color:#738e9e}
+.tencent .windrow~small a,.tencent .conditions p{color:var(--mint)}
+.tencent .curve .recharts-area-curve{stroke:#008c7d}
+.tencent .curve .recharts-reference-line-line{stroke:#b6621c}
+.tencent .curve .recharts-tooltip-cursor{stroke:#344e6080}
+.tencent .curve-tip,.tencent .slide-tip,body:has(.tencent) .hint-pop{
+  background:#fff;color:var(--ink);border-color:var(--line);box-shadow:var(--edge-light)
+}
+.tencent dialog[open]{background:#172f422e;backdrop-filter:blur(6px);color:var(--ink)}
+.tencent .dialog-content,body:has(.tencent) .floating,
+body:has(.tencent) [data-sonner-toaster] [data-sonner-toast].air-toast{
+  color:var(--ink);border:1px solid #fdfefe;background:#fbfdfff2;
+  box-shadow:0 12px 45px #203c5826,0 1px 5px #28456015;
+  backdrop-filter:blur(26px) saturate(130%);
+}
+.tencent .dialog-content :is(h3,.vehicle-detail b){color:var(--ink)}
+.tencent .dialog-content .empty,.tencent .conditions small,.tencent .conditions .readings small{color:var(--muted)}
+.tencent .dialog-content .log{border-color:var(--line)}
+.tencent .conditions .advice{color:#94450b;background:#fff1df}
+.tencent .conditions .readings svg{background:#e4eef0}
+.tencent .conditions .readings rect{fill:#13897a;stroke:#087368}
+.tencent .conditions .readings path{stroke:#839ca2}
+body:has(.tencent) .floating .option:hover{background:var(--soft);color:var(--ink)}
+body:has(.tencent) .floating .option[aria-checked=true]{background:var(--tint);color:var(--mint)}
+body:has(.tencent) .layers .field label{color:var(--secondary)}
+body:has(.tencent) .toggle:not([aria-checked=true]){background:#a3b3be}
+body:has(.tencent) .toggle[aria-checked=true]{box-shadow:none}
+body:has(.tencent) .segments:not(.angle),.tencent .extra .segments{
+  background:#e6eef2db!important;border-color:#4256650a!important
+}
+body:has(.tencent) .segments:not(.angle) .segment{color:var(--secondary)}
+body:has(.tencent) .segments:not(.angle) .segment[aria-checked=true]{color:var(--mint);font-weight:600}
+body:has(.tencent) .segments:not(.angle) .segment-active{background:white;box-shadow:0 1px 4px #36536c17}
+body:has(.tencent) :focus-visible{outline-color:#00746a!important}
+@media (prefers-reduced-motion:no-preference){
+  .shell :is(.nav,.panel,.map-top .glass,.zoom,.legend,.playbar,.event){
+    transition:box-shadow .24s,border-color .24s,color .22s,background-color .22s;
+  }
+  .tencent .geo{animation:street-reveal .28s ease-out}
+  @keyframes street-reveal{from{opacity:.35}to{opacity:1}}
+}
+@supports not (backdrop-filter:blur(1px)){
+  .shell.tencent{--pane-glass:#fbfdff}
+}

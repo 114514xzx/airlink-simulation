@@ -1,6 +1,6 @@
 import RouteEditor from './RouteEditor'
 import {mission,driveTrip,plan,demo as planGeo,tripUnit,tripTask,tripLabel,km,gap,toWgs} from './trip'
-import {createMap,online} from './routeMap'
+import {createMap} from './routeMap'
 import {Dispatch,Atmosphere} from './Dispatch'
 import {holdReason} from './vision'
 import React,{useState,useRef,useEffect} from 'react'
@@ -21,8 +21,9 @@ import u3 from '../assets/u3.png'
 import 'leaflet/dist/leaflet.css'
 import '../assets/fonts/cn.css'
 import './styles.css'
+import './tencent.css'
 
-const pics=[truck,u1,u2,u3],trafficNames=['畅通','缓行','拥堵'],trafficColors=['#36e6af','#ffbd50','#ff7368']
+const pics=[truck,u1,u2,u3],trafficNames=['畅通','缓行','拥堵'],trafficColors=['var(--free,#36e6af)','var(--slow,#ffbd50)','var(--jam,#ff7368)']
 const tabs=[['main','协同仿真',MapPinned],['traffic','交通路况',Route],['wind','低空风场',Wind]]
 const layerNames={traffic:'交通流量',flights:'飞行航线',wind:'风场粒子',labels:'地形标注'}
 function rangeToRecovery(s,d){
@@ -31,7 +32,7 @@ function rangeToRecovery(s,d){
 }
 const units=['G70 福银高速','前方路况巡查','汤院村 · 物资配送','梧桐下村 · 物资配送']
 const bearing=deg=>dirs[Math.round(deg/45)%8]
-const primary='#43e7c5'
+const primary='var(--mint)'
 function IconBtn({title,icon:Icon,...props}){
   return <Tooltip title={title}><Button type="text" aria-label={title} icon={<Icon key={title} size={19} initial={{opacity:.5,scale:.8}} animate={{opacity:1,scale:1}} transition={pop}/>} {...props}/></Tooltip>
 }
@@ -62,7 +63,7 @@ function Range({flow=false,p,update}){
   const title=flow?'交通流量':'环境风速'
   return <div className={flow?'range flow':'range'}>
     <div className="field"><label>{flow?<Car/>:<Wind/>}{title}</label>
-      <strong style={{color:flow?(level(val)===2?'var(--alert-ink,#ff7368)':trafficColors[level(val)]):val>=limit?'#ffbc52':primary}}>
+      <strong style={{color:flow?(level(val)===2?'var(--alert-ink,#ff7368)':trafficColors[level(val)]):val>=limit?'var(--slow,#ffbc52)':primary}}>
       <Count value={val} decimals={flow?0:1}/>
       <small>{flow?'辆/h':'m/s'}</small></strong>
     </div>
@@ -103,7 +104,7 @@ function Fleet({s,open,order,setOrder}){
       return <motion.button type="button" whileHover={{x:2}} whileTap={{scale:.97}} className="vehicle" key={id} onClick={()=>open(i)}>
         <img src={pics[i]} alt=""/>
         <div className="vinfo"><b>{id} <span>{jobs[i]}</span></b><small>{detail}</small></div>
-        <span className="state" style={{color:busy?colors[i]:i&&!d.done?'#bbcad9':primary}}><i/><motion.span key={status} initial={reduced?false:{opacity:0,y:4}} animate={{opacity:1,y:0}} transition={{duration:.25}}>{status}</motion.span></span>
+        <span className="state" style={{color:busy?'var(--unit-'+i+','+colors[i]+')':i&&!d.done?'var(--idle,#bbcad9)':primary}}><i/><motion.span key={status} initial={reduced?false:{opacity:0,y:4}} animate={{opacity:1,y:0}} transition={{duration:.25}}>{status}</motion.span></span>
         <ChevronRight className="detail" size={15}/>
       </motion.button>
     })}</FleetOrder>
@@ -149,7 +150,7 @@ function WindPanel({s,p,update}){
     }
   }
   return <Panel className="extra">
-    <div className="title"><h2><Wind/>风场模拟</h2><span style={{color:holdReason(p)?'#ffc066':primary}}>{holdReason(p)?'暂停放飞':'风速未超限'}</span></div>
+    <div className="title"><h2><Wind/>风场模拟</h2><span style={{color:holdReason(p)?'var(--slow,#ffc066)':primary}}>{holdReason(p)?'暂停放飞':'风速未超限'}</span></div>
     <div className="windrow"><div className="rose">N<motion.span animate={{rotate:p.dir+180}} transition={{type:'spring',damping:20}}><ArrowUp size={38}/></motion.span></div>
       <div><b>{p.wind?bearing(p.dir)+'风 · '+p.dir+'°':'静风'}</b><p>{p.weather||'模拟来风方向'}</p></div>
       <Tooltip title="联网读取监测路段附近的 Open-Meteo 10 米模型风，保留一位小数"><Button className="weather" size="small" loading={loading} icon={<CloudDownload size={15}/>} onClick={getWeather}>当地风况</Button></Tooltip></div>
@@ -182,7 +183,7 @@ function Playback({s,p,toggle,replay,update,release}){
   </>
 }
 
-function MapUI({update,routes,s,p,open,engine,nodes,layers,setLayers,tab,change}){
+function MapUI({update,routes,editing,s,p,open,engine,nodes,layers,setLayers,tab,change}){
   const grade=level(p.flow)
   const ref=id=>el=>nodes.current[id]=el
   const t=s.trip
@@ -203,7 +204,7 @@ function MapUI({update,routes,s,p,open,engine,nodes,layers,setLayers,tab,change}
         <Popover content={layerBox}>
           <Button className="glass layer-btn" icon={<Layers size={18}/>} aria-label="地图图层"><span>图层</span></Button>
         </Popover>
-        <Button className="glass" icon={<Route size={17}/>} onClick={routes}>路线规划</Button>
+        <Button className="glass" icon={<Route size={17}/>} aria-pressed={editing} onClick={routes}>路线规划</Button>
         <Dispatch {...{p,s,update}} locate={()=>engine.current.locate(points[2],true)}/>
       </div>
       <div className="compass"  title="地图正北"><b>N</b><svg viewBox="0 0 36 48" aria-hidden="true"><path d="m18 1 11 28-11-6-11 6z" fill="#eef8ff"/><path d="m18 47 11-18-11-6-11 6z" fill="#647c91"/></svg></div>
@@ -383,9 +384,10 @@ function Platform(){
       else engine.current.reset(true)
     }
   },[s.phase])
-  return <div className={'shell'+(s.trip?' trip-map'+(source==='腾讯地图'?' street':''):layers.street?' street':'')}>
+  const light=!!s.trip&&!s.trip.g.g70&&source==='腾讯地图'
+  return <div className={'shell'+(s.trip?' trip-map'+(light?' tencent':''):layers.street?' street':'')}>
     <Symbols/>
-    <Toaster theme="dark" position="top-center" offset={74} duration={2100} visibleToasts={2} toastOptions={{className:'air-toast'}}/>
+    <Toaster theme={light?'light':'dark'} position="top-center" offset={74} duration={2100} visibleToasts={2} toastOptions={{className:'air-toast'}}/>
     <Header {...{tab,open,change}}/>
     <main>
       <div className={"world layer-"+tab}>
@@ -394,7 +396,7 @@ function Platform(){
         <canvas ref={canvas} aria-hidden="true"/>
         <div className="usable"/>
         <Atmosphere sky={p.sky}/>
-        <MapUI {...{update,routes,s,p,open,engine,nodes,layers,setLayers,tab,change}}/>
+        <MapUI {...{update,routes,editing,s,p,open,engine,nodes,layers,setLayers,tab,change}}/>
         <Playback {...{s,p,toggle,replay,update,release}}/>
         <AnimatePresence>{s.phase==='scout'&&<ScoutView key="scout" {...{live,s,p}}/>}</AnimatePresence>
       </div>

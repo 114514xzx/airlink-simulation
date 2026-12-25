@@ -34,6 +34,11 @@ async function loadSDK(){
     document.head.appendChild(script)
   })
 }
+// Light basemap uses dark type on white labels. Keep all scene geometry intact.
+const mapInk={
+  '#68f6da':'#007869','#b1cdff':'#275baf','#ffa171':'#a84d0e',
+  '#ff9e8e':'#bd392a','#ffec8a':'#8a5406','#87e9f9':'#096c87','#ffe2a4':'#86550c'
+}
 const ll=q=>[q.lat,q.lng]
 const icons=[truck,scout,drone,droneB].map(url=>{const img=new Image();img.src=url;return img})
 export function createMap(el,canvas,live,click,status,open){
@@ -132,9 +137,14 @@ export function createMap(el,canvas,live,click,status,open){
       c.strokeStyle=color;c.lineWidth=width;c.stroke();c.setLineDash([])
     }
     if(!qq&&!terrain&&g!==demo)stroke(demo.pts.map(project),'#556a7a',3)
-    stroke(path,'#0b364e',8);stroke(path,'#30dec1',4)
+    if(qq){
+      stroke(path,'#ffffffeb',8)
+      stroke(path,'#008f83',4.5)
+    }else{stroke(path,'#0b364e',8);stroke(path,'#30dec1',4)}
     if(layers.traffic||tab==='traffic'){
-      stroke(jam,'#542f3b',10);stroke(jam,p.flow>=1600?'#ff6857':p.flow>=1000?'#fabe53':'#30dec1',6)
+      stroke(jam,qq?'#fff':'#542f3b',10)
+      const traffic=qq?['#008f83','#df8a0b','#e34b3e']:['#30dec1','#fabe53','#ff6857']
+      stroke(jam,traffic[p.flow>=1600?2:p.flow>=1000?1:0],6)
       stroke(jam,'#ffffffaa',2,[2,18])
     }
     if(windy){
@@ -143,14 +153,15 @@ export function createMap(el,canvas,live,click,status,open){
       for(let i=0;i<n;i++){
         const t=now*.005*p.wind+i*31
         const x=((i*137+dx*t)%w+w)%w,y=((i*177+dy*t)%h+h)%h
-        stroke([{x,y},{x:x+dx*(6+p.wind),y:y+dy*(6+p.wind)}],qq?'#387d9d55':'#a7dcfa55',1.5)
+        stroke([{x,y},{x:x+dx*(6+p.wind),y:y+dy*(6+p.wind)}],qq?(tab==='wind'?'#27769374':'#447d9026'):'#a7dcfa55',1.5)
       }
     }
     const labels=[]
     function pin(q,color,text,side=1,offset=0){
       const {x,y}=project(q)
       if(x<-20||y<-20||x>w+20||y>h+20)return
-      c.beginPath();c.arc(x,y,5,0,Math.PI*2);c.fillStyle=color;c.fill();c.lineWidth=2;c.strokeStyle='#0a2639';c.stroke()
+      const ink=qq?mapInk[color]:color
+      c.beginPath();c.arc(x,y,5,0,Math.PI*2);c.fillStyle=ink;c.fill();c.lineWidth=2;c.strokeStyle=qq?'white':'#0a2639';c.stroke()
       if(!text||!layers.labels)return
       c.font='600 12px "Microsoft YaHei", sans-serif'
       const width=c.measureText(text).width+20
@@ -159,9 +170,16 @@ export function createMap(el,canvas,live,click,status,open){
       for(let k=0;k<16&&labels.some(r=>r[0]<left+width&&left<r[0]+r[2]&&Math.abs(top-r[1])<29);k++)top+=29
       if(top>h-28||top<0)return
       labels.push([left,top,width])
-      stroke([{x,y},{x:left+(side===1?0:width),y:top+13}],color,1.5)
-      c.fillStyle='#082535ee';c.beginPath();c.roundRect(left,top,width,26,9);c.fill()
-      c.fillStyle=color;c.fillText(text,left+10,top+17)
+      stroke([{x,y},{x:left+(side===1?0:width),y:top+13}],ink,1.5)
+      c.save()
+      c.beginPath();c.roundRect(left,top,width,26,9)
+      if(qq){
+        c.shadowColor='#24456138';c.shadowBlur=7;c.shadowOffsetY=2
+        c.fillStyle='#fffffff7';c.fill();c.shadowColor='transparent'
+        c.lineWidth=1;c.strokeStyle=ink+'38';c.stroke()
+      }else{c.fillStyle='#082535ee';c.fill()}
+      c.fillStyle=ink;c.fillText(text,left+10,top+17)
+      c.restore()
     }
     pin(g.at(0),'#68f6da','起点',-1);pin(g.at(g.length),'#b1cdff','终点',-1)
     pin(g.at(a),'#ffa171',map.getZoom()>=11?'队尾':'',-1)
