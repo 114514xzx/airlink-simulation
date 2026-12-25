@@ -13,6 +13,7 @@
   "@dnd-kit/utilities": "^3.2.2",
   "@fontsource-variable/manrope": "^5.2.5",
   "@mapbox/vector-tile": "^3.0.0",
+  "coordtransform": "^2.2.0",
   "leaflet": "^1.9.4",
   "motion": "^15.0.3",
   "pbf": "^5.2.1",

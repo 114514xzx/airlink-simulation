@@ -1,3 +1,6 @@
+import RouteLab from './RouteLab'
+import {Dispatch,Atmosphere} from './Dispatch'
+import {holdReason} from './vision'
 import React,{useState,useRef,useEffect} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Button,Tooltip,Segmented,Slider,Select,Switch,Dropdown,Popover,Dialog,Panel,Count,BlurFade,pop} from './controls'
@@ -141,7 +144,7 @@ function WindPanel({s,p,update}){
     }
   }
   return <Panel className="extra">
-    <div className="title"><h2><Wind/>风场模拟</h2><span style={{color:p.wind>=limit?'#ffc066':primary}}>{p.wind>=limit?'暂停放飞':'风速未超限'}</span></div>
+    <div className="title"><h2><Wind/>风场模拟</h2><span style={{color:holdReason(p)?'#ffc066':primary}}>{holdReason(p)?'暂停放飞':'风速未超限'}</span></div>
     <div className="windrow"><div className="rose">N<motion.span animate={{rotate:p.dir+180}} transition={{type:'spring',damping:20}}><ArrowUp size={38}/></motion.span></div>
       <div><b>{p.wind?bearing(p.dir)+'风 · '+p.dir+'°':'静风'}</b><p>{p.weather||'模拟来风方向'}</p></div>
       <Tooltip title="联网读取监测路段附近的 Open-Meteo 10 米模型风，保留一位小数"><Button className="weather" size="small" loading={loading} icon={<CloudDownload size={15}/>} onClick={getWeather}>当地风况</Button></Tooltip></div>
@@ -152,7 +155,7 @@ function WindPanel({s,p,update}){
 }
 function Playback({s,p,toggle,replay,update,release}){
   const done=s.phase==='end',ready=s.phase==='ready'
-  const desc=s.hold?'强风暂缓起飞，请将风速调至 10 m/s 以下':s.pending?'自动调度已关闭，请确认下一步':s.note
+  const desc=s.hold?holdReason(p):s.pending?'自动调度已关闭，请确认下一步':s.note
   return <>
     <AnimatePresence>{!ready&&<motion.div key="live" role="status" initial={{opacity:0,y:6}} animate={{opacity:1,y:0}} exit={{opacity:0}} className={'event'+(s.hold?' warning':'')}>
       {s.hold?<ShieldAlert size={18}/>:done?<CheckCircle2 size={18}/>:<Radio size={18}/>}
@@ -174,7 +177,7 @@ function Playback({s,p,toggle,replay,update,release}){
   </>
 }
 
-function MapUI({s,p,open,engine,nodes,layers,setLayers,tab,change}){
+function MapUI({update,routes,s,p,open,engine,nodes,layers,setLayers,tab,change}){
   const grade=level(p.flow)
   const ref=id=>el=>nodes.current[id]=el
   const options=['全局视野','运输货车','拥堵监测点',...stops.map(a=>a.name)]
@@ -194,8 +197,10 @@ function MapUI({s,p,open,engine,nodes,layers,setLayers,tab,change}){
         <Popover content={layerBox}>
           <Button className="glass layer-btn" icon={<Layers size={18}/>} aria-label="地图图层"><span>图层</span></Button>
         </Popover>
+        <Button className="glass" icon={<Route size={17}/>} onClick={routes}>路线规划</Button>
+        <Dispatch {...{p,s,update}} locate={()=>engine.current.locate(targets(p)[0],true)}/>
       </div>
-      <div className="compass" title="地图正北"><b>N</b><svg viewBox="0 0 36 48" aria-hidden="true"><path d="m18 1 11 28-11-6-11 6z" fill="#eef8ff"/><path d="m18 47 11-18-11-6-11 6z" fill="#647c91"/></svg></div>
+      <div className="compass"  title="地图正北"><b>N</b><svg viewBox="0 0 36 48" aria-hidden="true"><path d="m18 1 11 28-11-6-11 6z" fill="#eef8ff"/><path d="m18 47 11-18-11-6-11 6z" fill="#647c91"/></svg></div>
       <div className="zoom glass"><IconBtn title="放大地图" icon={Plus} onClick={()=>engine.current.zoom(1)}/><IconBtn title="缩小地图" icon={Minus} onClick={()=>engine.current.zoom(-1)}/>
         <IconBtn title="恢复全局视野" icon={LocateFixed} onClick={()=>engine.current.reset(true)}/></div>
       <div className="legend glass">
@@ -276,7 +281,7 @@ function Details({open,close,s,p,engine}){
   </>
 }
 
-function Platform(){
+function Platform({routes}){
   const live=useRef({s:blank(),p:{...defaults},tab:'main',layers:{traffic:true,wind:true,flights:true,labels:true,street:false}})
   const [s,setS]=useState(()=>snapshot(live.current.s,defaults))
   const [p,setP]=useState({...defaults})
@@ -352,7 +357,8 @@ function Platform(){
         <div className="leaf" ref={el} aria-label="福州市闽江沿线交互地图"/>
         <canvas ref={canvas} aria-hidden="true"/>
         <div className="usable"/>
-        <MapUI {...{s,p,open,engine,nodes,layers,setLayers,tab,change}}/>
+        <Atmosphere sky={p.sky}/>
+        <MapUI {...{update,routes,s,p,open,engine,nodes,layers,setLayers,tab,change}}/>
         <Playback {...{s,p,toggle,replay,update,release}}/>
         <AnimatePresence>{s.phase==='scout'&&<ScoutView key="scout" {...{live,s,p}}/>}</AnimatePresence>
       </div>
@@ -370,4 +376,13 @@ function Platform(){
     </main>
   </div>
 }
-createRoot(document.getElementById('root')).render(<MotionConfig reducedMotion="user"><Platform/></MotionConfig>)
+function App(){
+  const [route,setRoute]=useState(location.hash==='#route'||(!location.hash&&location.hostname==='127.0.0.1'&&location.port!=='5173'))
+  useEffect(()=>{
+    const changed=()=>setRoute(location.hash==='#route')
+    window.addEventListener('hashchange',changed)
+    return ()=>window.removeEventListener('hashchange',changed)
+  },[])
+  return route?<RouteLab back={()=>location.hash='local'}/>:<Platform routes={()=>location.hash='route'}/>
+}
+createRoot(document.getElementById('root')).render(<MotionConfig reducedMotion="user"><App/></MotionConfig>)

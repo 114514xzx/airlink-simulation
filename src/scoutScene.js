@@ -1,3 +1,4 @@
+import {gapFor,skies,incidentLayout} from './vision.js'
 import * as T from 'three'
 import {scoutCanvas} from './scoutCanvas'
 import {roadY, METERS, CLOCK, clamp, speedFor, jamLimit} from './engine'
@@ -232,7 +233,7 @@ function valley(scene,road,material){
   foliage.castShadow=true;foliage.receiveShadow=true;scene.add(foliage)
 }
 
-function traffic(scene,road,material){
+function traffic(scene,road,material,layout){
   const pool=[],rand=seeded(6819)
   for(let i=0;i<15;i++){
     const mesh=new T.InstancedMesh(vehicle(i<8?0:i<12?1:2,paints[i%10]),material,150)
@@ -249,14 +250,14 @@ function traffic(scene,road,material){
   })
   const obj=new T.Object3D()
   let last
-  return (time,flow,center)=>{
+  return (time,flow,center,p)=>{
     const dt=last===undefined?0:Math.max(0,time-last)/CLOCK
     last=time
     for(const mesh of pool)mesh.count=0
     for(const lane of lanes){
       const forward=lane.x>0,dir=forward?1:-1
       const speed=forward?speedFor(flow):Math.abs(lane.x)<5?83:70
-      const space=forward?flow>=jamLimit?clamp(2.8-(flow-jamLimit)/350,1,3):flow>=1000?11+(1600-flow)/41:31+(1000-flow)/16:Math.abs(lane.x)<5?30:24
+      const space=forward?gapFor(flow):Math.abs(lane.x)<5?30:24
       // Vehicles keep their order and never draw through another body.
       lane.distance+=dt*speed/3.6
       const total=lane.vehicles.reduce((sum,v)=>sum+v.size+space,0)
@@ -266,10 +267,18 @@ function traffic(scene,road,material){
         pos+=v.size+space
         if(s>total*.5)s-=total
         s*=dir
+        if(forward&&p.cause!=='traffic'&&s>-6)continue
         if(s<center-91||s>center+240)continue
         const mesh=pool[v.model]
         obj.position.set(...road.at(s,lane.x+v.jitter,.04))
         obj.rotation.y=road.heading(s)+(forward?0:Math.PI)
+        obj.updateMatrix();mesh.setMatrixAt(mesh.count++,obj.matrix)
+      }
+    }
+    if(p.cause==='crash'){
+      for(const [model,z,x,angle] of layout.vehicles){
+        const mesh=pool[model]
+        obj.position.set(...road.at(z,x,.05));obj.rotation.y=road.heading(z)+angle
         obj.updateMatrix();mesh.setMatrixAt(mesh.count++,obj.matrix)
       }
     }
@@ -299,8 +308,29 @@ export function scoutScene(canvas,live,software){
     highway(scene,road,material)
     valley(scene,road,material)
   }
-  const cars=traffic(scene,road,material)
-  let view=0,previous=0,lastTime,lastFlow,resize=true,frame
+  const layout=incidentLayout(live.current.p)
+  scene.userData.incident=layout
+  for(const [z,x] of layout.cones){
+    const cone=new T.Mesh(new T.ConeGeometry(.39,1.15,10),new T.MeshLambertMaterial({color:0xff7611}))
+    cone.position.set(...road.at(z,x,.57));scene.add(cone)
+  }
+  for(const [z,x] of layout.people){
+    const figure=new T.Group()
+    const part=(geom,color,x,z,angle=0)=>{
+      const mesh=new T.Mesh(geom,new T.MeshLambertMaterial({color}))
+      mesh.rotation.set(Math.PI/2,0,angle)
+      mesh.position.set(x,0,z);mesh.castShadow=true;figure.add(mesh)
+    }
+    part(new T.SphereGeometry(.145,10,8),0xdba383,0,-.68)
+    part(new T.BoxGeometry(.44,.3,.62),0xffbe38,0,-.18)
+    for(const sign of [-1,1]){
+      part(new T.CapsuleGeometry(.085,.46,4,8),0xffa43a,sign*.34,-.16,-sign*.24)
+      part(new T.CapsuleGeometry(.105,.59,4,8),0x18355b,sign*.15,.5,-sign*.12)
+    }
+    figure.position.set(...road.at(z,x,.18));figure.rotation.y=road.heading(z)+.18;scene.add(figure)
+  }
+  const cars=traffic(scene,road,material,layout)
+  let view=0,previous=0,lastTime,lastFlow,lastSky,resize=true,frame
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
   const ro=new ResizeObserver(()=>{resize=true})
   ro.observe(canvas)
@@ -309,7 +339,7 @@ export function scoutScene(canvas,live,software){
     const {s,p}=live.current
     const vertical=canvas.dataset.angle==='down'?1:0
     if(s.phase!=='scout')return
-    if(!resize&&s.time===lastTime&&p.flow===lastFlow&&vertical===view)return
+    if(!resize&&s.time===lastTime&&p.flow===lastFlow&&p.sky===lastSky&&vertical===view)return
     if(!resize&&now-previous<1000/(context?(canvas.clientWidth>420?50:30):24))return
     if(resize){
       const w=canvas.clientWidth,h=canvas.clientHeight
@@ -323,21 +353,24 @@ export function scoutScene(canvas,live,software){
     previous=now
     view=reduced.matches?vertical:T.MathUtils.lerp(view,vertical,1-Math.exp(-dt*9))
     if(Math.abs(vertical-view)<.002)view=vertical
-    lastTime=s.time;lastFlow=p.flow
+    lastTime=s.time;lastFlow=p.flow;lastSky=p.sky
     const d=s.drones[0],elevation=d.alt*d.alt*(3-2*d.alt)
     const progress=reduced.matches?1:d.t
-    const center=-119+progress*119
+    const close=d.mode==='work'&&p.cause==='crash'?Math.min(1,d.age/1.6):0
+    const center=-119+progress*119+close*1.7
+    scene.fog.density=skies[p.sky]?.fog||.0049
+    sun.intensity=p.sky==='clear'?2.15:1.15
     const lift=reduced.matches?1:elevation
     const tilt=1-view
-    const height=(10+lift*19+progress*5)*tilt+view*48
-    const lateral=tilt*(5+lift*9+progress*7)+view*3.3
-    const distance=tilt*(14+lift*15)+view*.8
+    const height=((10+lift*19+progress*5)*tilt+view*48)*(1-close*.64)
+    const lateral=tilt*(5+lift*9+progress*7-close*12)+view*3.3
+    const distance=tilt*(14+lift*15-close*19)+view*.8
     camera.position.set(...road.at(center-distance,lateral,height))
-    camera.lookAt(...road.at(center,3.3,0))
+    camera.lookAt(...road.at(center,3.3+close*3,0))
     const target=road.at(center,0,0)
     sun.target.position.set(...target)
     sun.position.set(target[0]-64,102,target[2]+42)
-    cars(s.time,p.flow,center)
+    cars(s.time,p.flow,center,p)
     renderer.render(scene,camera)
   }
   frame=requestAnimationFrame(render)

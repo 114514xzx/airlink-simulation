@@ -1,9 +1,10 @@
+import {skies,holdReason,scan,report,causes} from './vision.js'
 import { ROUTE } from '../assets/route.js'
 
 // Flat local Web Mercator coordinates. One z12 tile spans 384 scene units.
 export const toLL = ([x,y]) => [Math.atan(Math.sinh(Math.PI*(1-2*(1737+y/384)/4096)))*180/Math.PI, (3400+x/384)*360/4096-180]
 export const METERS=22.87
-export const defaults={flow:1850,wind:4.5,dir:135,auto:true,speed:1,point:680}
+export const defaults={sky:"clear",cause:"traffic",people:2,flow:1850,wind:4.5,dir:135,auto:true,speed:1,point:680}
 export const dirs=['北','东北','东','东南','南','西南','西','西北']
 export const names=['T-01','U-01','U-02','U-03']
 export const jobs=['运输货车','巡查无人机','配送无人机','配送无人机']
@@ -70,13 +71,13 @@ export function path(a,b,bend){
   })
   return {a,b,c,points,meters,length}
 }
-export const targets=p=>[onRoad(p.point),...stops.map(s=>s.pos)]
+export const targets=p=>[onRoad(trafficZone(p).end),...stops.map(s=>s.pos)]
 export const flightPath=(a,i,p)=>path(a,targets(p)[i],[.32,.31,.20][i])
 export function airSpeed(from,to,p,scout){
   const length=distance(from,to)||1
   const [u,v]=windVec(p)
   const parallel=(u*(to[0]-from[0])+v*(to[1]-from[1]))/length
-  return Math.max(3,(scout?19:16)+parallel)
+  return Math.max(3,(scout?19:16)*(skies[p.sky]?.factor??1)+parallel)
 }
 export const CLOCK=24 // displayed mission seconds per presentation second at 1x
 export function blank(){
@@ -93,8 +94,8 @@ function phase(s,key,step,msg){
   s.phase=key;s.step=step;s.elapsed=0;s.manual=false
   if(msg)note(s,msg)
 }
-export const needRelease=(s,p)=>!p.auto&&['detect','release'].includes(s.phase)&&!s.manual&&s.elapsed>=1.1&&p.wind<limit
-export const waitingWind=(s,p)=>['detect','release'].includes(s.phase)&&p.wind>=limit
+export const needRelease=(s,p)=>!p.auto&&['detect','release'].includes(s.phase)&&!s.manual&&s.elapsed>=1.1&&!holdReason(p)
+export const waitingWind=(s,p)=>['detect','release'].includes(s.phase)&&!!holdReason(p)
 export function start(s){
   s.running=true;s.truckSpeed=72
   phase(s,'drive',0,'T-01 驶入福银高速，开始监测前方车流')
@@ -159,7 +160,7 @@ export function intercept(s,d,p){
 }
 
 function planReturn(s,d,p){
-  const key=[p.flow,p.wind,p.dir,p.point].join('/')
+  const key=[p.flow,p.wind,p.dir,p.point,p.sky].join('/')
   if(d.conditions===key&&s.time<d.recheck&&!s.lane)return
   const was=d.toService,first=!d.conditions
   const plan=intercept(s,d,p)
@@ -231,12 +232,12 @@ function advance(s,d,dt,p){
     flyHome(s,d,dt,p)
   }else if(d.mode==='standby'){
     if(parked(s)){d.mode='land';d.age=0}
-  }else if(d.mode==='work'&&d.age>=(d.i?1.4:2.5)){
+  }else if(d.mode==='work'&&d.age>=(d.i?1.4:s.report?.cause==='crash'?4:2.5)){
     d.done=true
     recall(s,d,p)
     if(!d.i){
-      s.confirmed=level(p.flow)===2
-      if(s.confirmed&&s.x<trafficZone(p).end)phase(s,'release',2,`巡查确认拥堵，车速约 ${speedFor(p.flow)} km/h，准备分送物资`)
+      s.confirmed=s.stats?.queued===true
+      if(s.confirmed&&s.x<trafficZone(p).end)phase(s,'release',2,`巡查确认拥堵，车速约 ${s.stats.speed} km/h，准备分送物资`)
       else phase(s,'clear',4,d.toService?'取消空运，巡查机前往竹岐服务区':'取消空运，巡查机主动追车回收')
     }else note(s,`${stops[d.i-1].name} 物资已送达，U-0${d.i+1} 返航`)
   }else if(d.mode==='land'){
@@ -309,9 +310,13 @@ export function tick(s,dt,p){
     }
     return
   }
-  if(!grounded()&&p.wind>=limit&&!['abort','recover','clear'].includes(s.phase)){
-    phase(s,'abort',4,'风速达到演示阈值，暂停投送，召回在空无人机')
+  if(!grounded()&&!!holdReason(p)&&!['abort','recover','clear'].includes(s.phase)){
+    phase(s,'abort',4,holdReason(p)+'，召回在空无人机')
     for(const d of s.drones)if(['rise','out','work'].includes(d.mode))recall(s,d,p)
+  }
+  if(s.phase==='scout'){
+    const {begin,end}=trafficZone(p)
+    survey(s,p,mileage(end)-mileage(begin),toLL(onRoad(end)),'WGS84')
   }
   for(const d of s.drones)advance(s,d,dt,p)
   enterServiceIfNeeded(s)
@@ -325,7 +330,7 @@ export function tick(s,dt,p){
     }else if(!scout&&(!jam||s.x>trafficZone(p).end)){
       if(grounded())end(s,'货车已离开拥堵区，剩余任务转由公路运输')
       else phase(s,'clear',4,s.drones[0].toService?'取消待发任务，巡查机前往竹岐服务区':'取消待发任务，巡查机主动追车回收')
-    }else if(s.elapsed>=1.1&&p.wind<limit&&s.truckSpeed<=18&&(p.auto||s.manual)){
+    }else if(s.elapsed>=1.1&&!holdReason(p)&&s.truckSpeed<=18&&(p.auto||s.manual)){
       if(scout){
         phase(s,'scout',2,'U-01 从车顶起飞，前往拥堵路段巡查')
         takeoff(s,s.drones[0])
@@ -354,3 +359,20 @@ export function snapshot(s,p){
   return {...s,drones:s.drones.map(d=>({...d})),logs:[...s.logs],hold:waitingWind(s,p),pending:needRelease(s,p)}
 }
 
+
+export function survey(s,p,length,coords,system){
+  const d=s.drones[0]
+  if(!s.stats||s.time-s.scanned>=6||p.flow!==s.scanFlow){
+    s.stats=scan(p,length,speedFor(p.flow),s.time)
+    s.scanned=s.time;s.scanFlow=p.flow
+  }
+  if(d.mode!=='work')return
+  if(!s.report){
+    s.report=report(p,s.stats,coords,system)
+    note(s,causes[s.report.cause]+' · '+s.report.advice+'，定位 '+coords.map(n=>n.toFixed(5)).join(', ')+' '+system)
+  }
+  if(s.report.cause==='crash'&&s.report.people===null&&d.age>=1.6){
+    s.report=report(p,s.stats,coords,system,true)
+    note(s,'近距复核 · 可见疑似伤员 '+s.report.people+' 人，待人工核实')
+  }
+}

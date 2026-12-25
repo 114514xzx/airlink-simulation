@@ -71,6 +71,14 @@ export function scoutCanvas(canvas,road,paints){
       if(truck)box(0,.85,1.26,2.4,2.4,5.88,'#d2dce1')
       for(const side of [-1,1])box(side*.66,.5,len/2,.42,.18,.05,'#ff5544')
     }
+    for(const [z,x] of scene.userData.incident.cones){
+      face('#fa7a0a',[[z,x-.42,.05],[z,x+.42,.05],[z,x,1.1]].map(pt=>project(road.at(...pt))))
+    }
+    for(const [z,x] of scene.userData.incident.people){
+      strip(x-.22,x+.22,.2,z-.55,z+.1,'#ffc251')
+      strip(x-.16,x+.16,.2,z-.85,z-.55,'#e8aa88')
+      for(const side of [-1,1])strip(x+side*.16-.08,x+side*.16+.08,.2,z+.1,z+.85,'#1c3259')
+    }
   }
   return {render,dispose(){},setSize(width,height){canvas.width=w=width;canvas.height=h=height}}
 }
