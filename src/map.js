@@ -2,7 +2,7 @@ import L from 'leaflet'
 import ground from '../assets/terrain.webp'
 import {streetLayer,streetPlaces} from './streets'
 import {ROUTE} from '../assets/route'
-import {level,roadY,windVec,onRoad,position,colors,targets,flightPath,toLL,clamp,trafficZone,truckPosition,recoveryTarget,yard,exitPath} from './engine'
+import {level,roadY,windVec,onRoad,position,colors,targets,flightPath,toLL,clamp,trafficZone,truckPosition,recoveryTarget} from './engine'
 
 const labels=[
   ['闽清县',137,620,17],['梅溪镇',225,702,15],['南泉村',228,827],['延洋村',237,926],['塔峰村',226,986],
@@ -32,8 +32,12 @@ export function mapEngine(el,canvas,live,refs,fail){
     if(street)online.addTo(map)
     else map.removeLayer(online)
   }
-  let defaultZoom,head=0
+  let defaultZoom,head=0,follow=true,nextPan=0
+  map.on('dragstart',()=>{follow=false})
+  el.addEventListener('wheel',stopFollow,{passive:true})
+  function stopFollow(){follow=false}
   function reset(animate=false){
+    follow=true;nextPan=performance.now()+600
     const compact=w>760&&w<=960
     const sx=Math.min(screen/670,vh/367,compact?(vh-245)/180:Infinity)
     const min=Math.max(w/1056,h/768)*1.002
@@ -63,8 +67,18 @@ export function mapEngine(el,canvas,live,refs,fail){
   measure()
   const ro=new ResizeObserver(()=>{clearTimeout(timer);timer=setTimeout(measure,60)})
   ro.observe(el)
+  function frameTruck(pt,minZoom){
+    // At the east edge a pan alone is clamped by Leaflet. Reserve enough
+    // pixels for the sidebar and playback bar before choosing the zoom.
+    const k=Math.min(2**(16-12)/1.5,Math.max(2**(minZoom-12)/1.5,
+      (w-screen*.55+3)/(1152-pt[0]),(h*.49+3)/(1152-pt[1])))
+    const center=toLL([pt[0]+(w/2-screen*.55)/k,pt[1]-h*.01/k])
+    map.flyTo(center,12+Math.log2(k*1.5),{animate:!reduce.matches,duration:.78})
+  }
   function locate(pt,zoom=false){
+    follow=distance(pt,truckPosition(live.current.s))<1;nextPan=performance.now()+850
     const z=zoom?Math.min(defaultZoom+.63,15.8):map.getZoom()
+    if(follow)return frameTruck(pt,z)
     const k=2**(z-12)/1.5
     map.flyTo(toLL([pt[0]+(w-screen)/2/k,pt[1]+((h-vh)/2-head)/k]),z,{animate:!reduce.matches,duration:.65})
   }
@@ -195,26 +209,29 @@ export function mapEngine(el,canvas,live,refs,fail){
     ctx.clearRect(0,0,w,h)
     if(street){ctx.fillStyle='#12203412';ctx.fillRect(0,0,w,h)}
     const current=truckPosition(s),truck=project(current)
+    // Keep the rendezvous in the unobstructed viewport. Manual panning takes priority.
+    if(follow&&s.running&&now>nextPan&&s.drones.some(d=>d.mode!=='aboard')&&
+      (truck[0]>screen-126||truck[1]>h-205)){
+      const ahead=Math.min(55,screen*.14/scale,h*.13/scale)
+      frameTruck(onRoad(s.x+ahead),map.getZoom())
+      nextPan=now+1000
+    }
     const [site,A,B]=targets(p).map(project)
     const jam=project(onRoad(p.point-38))
     const primary=tab!=='traffic'
     if(layers.labels)placeLabels([[...truck,84,75],[...A,90,75],[...B,90,75],[...jam,104,70]])
     if(layers.wind||tab==='wind')wind(p,dt,tab==='wind')
     if(layers.traffic||tab==='traffic')traffic(p,dt*p.speed,tab==='traffic')
-    if(s.meetAtYard){
-      const ramp=exitPath.map(project)
-      stroke(ramp,'#0c2231',6)
-      stroke(ramp,'#61f0d2',3)
-    }
     if(layers.flights&&primary&&((level(p.flow)===2&&s.phase!=='end')||s.drones.some(d=>d.mode!=='aboard'))){
       const tag=[...current,p.point].join('/')
       if(preview!==tag){preview=tag;paths=[]}
       s.drones.forEach((d,i)=>{
         const col=colors[i+1],active=d.mode!=='aboard',returning=d.mode==='return'
-        if(d.mode==='land'||d.mode==='wait'||(!active&&(d.done||s.meetAtYard||s.phase==='abort'||s.phase==='clear'||level(p.flow)!==2)))return
+        if(d.mode==='land'||(!active&&(d.done||s.phase==='abort'||s.phase==='clear'||level(p.flow)!==2)))return
         let dest
         if(returning){
-          const a=project(position(s,d)),b=project(recoveryTarget(s))
+          const a=project(position(s,d)),b=project(recoveryTarget(s,d,p))
+          a[1]-=36*d.alt
           if(Math.hypot(a[0]-b[0],a[1]-b[1])<15)return
           dest=[a,b]
         }else{
@@ -231,18 +248,6 @@ export function mapEngine(el,canvas,live,refs,fail){
         ctx.beginPath();ctx.moveTo(8,0);ctx.lineTo(-7,-5);ctx.lineTo(-4,0);ctx.lineTo(-7,5);ctx.fill()
         ctx.restore()
       })
-    }
-    if(s.meetAtYard){
-      const [x,y]=project(yard)
-      ctx.save()
-      ctx.fillStyle='#0c2337';ctx.strokeStyle='#61f0d2';ctx.lineWidth=1.5
-      ctx.beginPath();ctx.arc(x,y,7,0,Math.PI*2);ctx.fill();ctx.stroke()
-      const dx=x+133>screen?-1:1
-      const lx=x+dx*72,ly=y-107
-      stroke([[x,y],[lx,ly]],'#61f0d2',1.5)
-      ctx.beginPath();ctx.roundRect(lx-47,ly-15,94,30,8);ctx.fill();ctx.stroke()
-      ctx.font='600 13px NotoLocal,"Microsoft YaHei",sans-serif';ctx.textAlign='center'
-      ctx.fillStyle='#8fffe2';ctx.fillText('模拟接驳场',lx,ly+5);ctx.restore()
     }
     move('A',A,primary);move('B',B,primary)
     const overlapsTruck=Math.abs(truck[0]-jam[0])<147&&Math.abs(truck[1]-jam[1])<51
@@ -264,16 +269,14 @@ export function mapEngine(el,canvas,live,refs,fail){
           }
         }
         xy[1]-=36*d.alt+3*Math.sin(t*2.8+i)
-        if(d.mode==='wait'){
-          xy[0]+=(i-1)*48;xy[1]-=38
-        }
       }
       move('d'+i,xy,d.mode!=='aboard')
     })
   }
   frame=requestAnimationFrame(animate)
-  return {destroy(){cancelAnimationFrame(frame);clearTimeout(timer);ro.disconnect();map.remove()},reset,locate,setBase,
+  return {destroy(){cancelAnimationFrame(frame);clearTimeout(timer);ro.disconnect();el.removeEventListener('wheel',stopFollow);map.remove()},reset,locate,setBase,
     zoom(by){
+      nextPan=performance.now()+450
       const anchor=L.point(screen/2,vh/2+head)
       const z=clamp(map.getZoom()+by*.45,map.getMinZoom(),16)
       if(map.getZoom()===z)return
