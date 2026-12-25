@@ -21,8 +21,13 @@ const assert=require('node:assert/strict')
      const rect=nav.getBoundingClientRect()
      return [active.dataset.id,indicator.parentNode.dataset.id,Math.round(rect.width),rect.height,Math.round(rect.x+rect.width/2),getComputedStyle(nav).borderRadius,getComputedStyle(indicator).borderRadius,getComputedStyle(document.querySelector('header')).backgroundColor,getComputedStyle(nav).backdropFilter.includes('blur(')]
    })
+   assert.equal(await page.locator('.nav-selection').count(),1)
+   assert.ok(await page.locator('.nav-option').evaluateAll(items=>items.every(el=>{
+     const style=getComputedStyle(el)
+     return parseFloat(style.borderRadius)>=el.offsetHeight/2&&style.backgroundColor==='rgba(0, 0, 0, 0)'&&style.borderWidth==='0px'
+   })))
    console.log('Tabs',state)
-   assert.deepEqual(state,[key,key,page.viewportSize().width===1366?367:384,44,Math.round(page.viewportSize().width/2),'8px','8px','rgba(0, 0, 0, 0)',true])
+   assert.deepEqual(state,[key,key,page.viewportSize().width===1366?371:388,48,Math.round(page.viewportSize().width/2),'999px','999px','rgba(0, 0, 0, 0)',true])
  }
  await checkNav('main')
  await page.screenshot({path:'qa/navigation.png',clip:{x:0,y:0,width:1366,height:122}})
