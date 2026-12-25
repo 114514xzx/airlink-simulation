@@ -1,0 +1,8 @@
+node_modules/
+tools/cache/
+tools/.venv/
+tools/.blender/
+__pycache__/
+qa/
+*.zip
+
