@@ -516,3 +516,10 @@ dialog.sheet{justify-items:end}
 .empty{color:#cbdaea;text-align:center;margin-top:36px}
 [data-sonner-toaster] [data-sonner-toast].air-toast{background:#0a2337df;color:#eaf8ff;border:1px solid #92d9e655;backdrop-filter:blur(20px);border-radius:13px;box-shadow:0 12px 40px #02152759;font:500 14px Manrope,NotoLocal,"Microsoft YaHei",sans-serif}
 @media(prefers-reduced-motion:reduce){.magic>.z-30,.animate-rippling{display:none}.spinner{animation:none}}
+
+.shell .zoom .follow-truck[aria-pressed=true]{color:var(--mint);background:#20d8ba1a}
+.shell .zoom .follow-truck[aria-pressed=true] svg{fill:currentColor}
+.shell .zoom .follow-truck[aria-pressed=true]:hover svg{translate:1px -1px}
+.world .zoom{transition:bottom .32s cubic-bezier(.2,.75,.3,1)}
+@media(prefers-reduced-motion:reduce){.world .zoom{transition:none}}
+.world:has(.follow-truck) .map-top .place{min-width:171px;font-variant-numeric:tabular-nums}

@@ -183,11 +183,11 @@ function Playback({s,p,toggle,replay,update,release}){
   </>
 }
 
-function MapUI({update,routes,editing,s,p,open,engine,nodes,layers,setLayers,tab,change}){
+function MapUI({update,routes,editing,following,s,p,open,engine,nodes,layers,setLayers,tab,change}){
   const grade=level(p.flow)
   const ref=id=>el=>nodes.current[id]=el
   const t=s.trip
-  const options=t?['全局视野','跟随货车','拥堵前端',...t.drops.map(q=>q.name)]:['全局视野','运输货车','拥堵监测点',...stops.map(a=>a.name)]
+  const options=t?['全局视野','跟随货车','拥堵前端',...t.drops.map(q=>q.name)]:['全局视野','跟随货车','拥堵监测点',...stops.map(a=>a.name)]
   const points=t?[null,s.truck,t.g.at(t.b),...t.drops]:[null,truckPosition(s),...targets(p)]
   const layerBox=<div className="layers">
     {!t&&<Segmented aria-label="底图" value={+layers.street} options={[{value:0,label:'山地地形'},{value:1,label:'在线街道'}]} onChange={v=>{engine.current.setBase(!!v);setLayers({...layers,street:!!v})}}/>}
@@ -198,8 +198,8 @@ function MapUI({update,routes,editing,s,p,open,engine,nodes,layers,setLayers,tab
   return <>
     <div className="map-ui">
       <div className="map-top">
-        <Dropdown items={options.map((label,value)=>({label,value}))} onChange={i=>t&&i===1?engine.current.follow(true):i?engine.current.locate(points[i],true):engine.current.reset(true)}>
-          <Button className="glass place" icon={<MapPin size={18}/>}>{t?km(t.g.length)+' · 全线':'福州 · 闽江沿线'} <ChevronDown size={15}/></Button>
+        <Dropdown items={options.map((label,value)=>({label,value}))} onChange={i=>i===1?engine.current.follow(true):i?engine.current.locate(points[i],true):engine.current.reset(true)}>
+          <Button className="glass place" icon={<MapPin size={18}/>}>{following?'跟随货车 · '+Math.round(s.truckSpeed)+' km/h':t?km(t.g.length)+' · 全线':'福州 · 闽江沿线'} <ChevronDown size={15}/></Button>
         </Dropdown>
         <Popover content={layerBox}>
           <Button className="glass layer-btn" icon={<Layers size={18}/>} aria-label="地图图层"><span>图层</span></Button>
@@ -209,7 +209,8 @@ function MapUI({update,routes,editing,s,p,open,engine,nodes,layers,setLayers,tab
       </div>
       <div className="compass"  title="地图正北"><b>N</b><svg viewBox="0 0 36 48" aria-hidden="true"><path d="m18 1 11 28-11-6-11 6z" fill="#eef8ff"/><path d="m18 47 11-18-11-6-11 6z" fill="#647c91"/></svg></div>
       <div className="zoom glass"><IconBtn title="放大地图" icon={Plus} onClick={()=>engine.current.zoom(1)}/><IconBtn title="缩小地图" icon={Minus} onClick={()=>engine.current.zoom(-1)}/>
-        <IconBtn title="恢复全局视野" icon={LocateFixed} onClick={()=>engine.current.reset(true)}/></div>
+        {s.phase!=='ready'&&<IconBtn title={following?'暂停跟随货车':'跟随货车'} aria-pressed={following} className="follow-truck" icon={Navigation} onClick={()=>engine.current.follow(!following)}/>}
+        <IconBtn title="恢复全局视野"  icon={LocateFixed} onClick={()=>engine.current.reset(true)}/></div>
       <div className="legend glass">
         {trafficNames.map((l,i)=><span key={l}><i style={{background:trafficColors[i]}}/>{l}</span>)}<em/>
         <span><u/>巡查航线</span><span><u/>配送航线</span>
@@ -279,7 +280,7 @@ function Details({open,close,s,p,engine}){
         <p>解堵后货车随车流恢复巡航。每架返航机根据风向、风速和货车行驶路线预判会合位置，优先追车。只有来不及在入口前会合的无人机才飞往竹岐服务区。进场前若都能追上，货车继续沿 G70 行驶。服务区入口、车道与机位均为示意。</p></>}
         <p>巡查期间，点击地图右下角的「3D 巡查」展开模拟机载视角。可切换斜视和俯视，按 Esc 或点「返回地图」收起。巡查结束后自动关闭画面，显示配送航线。道路周边为示意建模，画面随模拟车流变化。</p>
         <p>试着把车流调至畅通，或把风速调至 10 m/s 以上。风速超限时系统暂停起飞并召回在空机组。关闭自动调度可手动确认巡查与配送。</p>
-        <p>滚轮缩放、拖动地图，或用左上角菜单定位。时间按演示速度压缩，1× 下 1 秒对应 24 秒模拟时间。重置会恢复初始参数并清空本轮记录。</p>
+        <p>开始后自动跟随货车，接近拥堵区时放大，解堵后恢复巡航视野。拖动、缩放或定位会暂停跟随，可点导航箭头或从左上角菜单选择「跟随货车」恢复。时间按演示速度压缩，长线巡航会自动快进。重置会恢复初始参数并清空本轮记录。</p>
         <p>路况、任务点和随车起降均为仿真假设。风况默认由滑块设定，可在「低空风场」点「当地风况」导入监测路段附近的 10 米模型风。航线用于展示调度过程，未考虑空域、地形净空与续航限制。仅供软件演示。</p>
       </>}
       <p>地图数据来自 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>（ODbL），离线地形使用 <a href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a> · <a href="https://openmaptiles.org" target="_blank" rel="noreferrer">© OpenMapTiles</a> 矢量路网。街道图优先显示本地路网，联网时由 OpenFreeMap 更新可见区域。</p>
@@ -304,10 +305,13 @@ function Platform(){
     if(location.hash==='#route')live.current.s=mission(plan())
     return snapshot(live.current.s,defaults)
   })
+  const [following,setFollowing]=useState(false)
+  live.current.onFollow=setFollowing
   const [editing,edit]=useState(false),[source,setSource]=useState('')
   const routes=()=>edit(v=>!v)
   function apply(trip){
     const old=live.current.s.trip
+    engine.current.follow(false)
     live.current.s=trip?mission(trip):blank()
     if(old&&trip&&!!old.g.g70===!!trip.g.g70&&old.g!==trip.g)engine.current.fit(trip.g)
     engine.current.invalidate?.()
@@ -365,7 +369,7 @@ function Platform(){
   function change(key){
     edit(false);engine.current.invalidate?.()
     if(key!==live.current.tab)revealLayer()
-    live.current.tab=key;setTab(key);if(!live.current.s.trip)engine.current.reset(true)
+    live.current.tab=key;setTab(key);if(!live.current.s.trip&&live.current.s.phase==='ready')engine.current.reset(true)
   }
   function replay(silent=false){
     apply(live.current.s.trip);engine.current.reset(true)
@@ -381,7 +385,7 @@ function Platform(){
     if(m.s.phase==='ready'){
       if(m.s.trip){
         m.s.phase='drive';m.s.running=true;note(m.s,'T-01 出发 · 巡航路段自动快进');engine.current.follow(true)
-      }else{start(m.s);engine.current.reset(true)}
+      }else{start(m.s);engine.current.follow(true)}
     }
     else m.s.running=!m.s.running
     refresh()
@@ -390,7 +394,6 @@ function Platform(){
   useEffect(()=>{
     if(!s.trip&&s.phase==='deliver'){
       if(live.current.tab!=='main')change('main')
-      else engine.current.reset(true)
     }
   },[s.phase])
   const light=!!s.trip&&!s.trip.g.g70&&source==='腾讯地图'
@@ -405,7 +408,7 @@ function Platform(){
         <canvas ref={canvas} aria-hidden="true"/>
         <div className="usable"/>
         <Atmosphere sky={p.sky}/>
-        <MapUI {...{update,routes,editing,s,p,open,engine,nodes,layers,setLayers,tab,change}}/>
+        <MapUI {...{update,routes,editing,following,s,p,open,engine,nodes,layers,setLayers,tab,change}}/>
         <Playback {...{s,p,toggle,replay,update,release}}/>
         <AnimatePresence>{s.phase==='scout'&&<ScoutView key="scout" {...{live,s,p}}/>}</AnimatePresence>
       </div>

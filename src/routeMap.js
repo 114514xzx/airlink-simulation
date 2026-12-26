@@ -1,6 +1,7 @@
+import {cameraMotion,cameraTarget,geographic,world} from './camera'
 import L from 'leaflet'
 import {point,demo,toWgs,fromWgs} from './trip'
-import {toLL} from './engine'
+import {toLL,jamLimit} from './engine'
 import ground from '../assets/terrain.webp'
 import truck from '../assets/truck.png'
 import scout from '../assets/u1.png'
@@ -44,23 +45,53 @@ const icons=[truck,scout,drone,droneB].map(url=>{const img=new Image();img.src=u
 export function createMap(el,canvas,live,click,status,open){
   let map,qq,frame,dirty=true,track=false,disposed=false,project,last,context,route,path,jam,clip
   const terrain=live.current.s.trip.g.g70
-  const stop=()=>{track=false}
-  el.addEventListener('wheel',stop)
-  el.addEventListener('pointerdown',stop)
+  const motion=cameraMotion(matchMedia('(prefers-reduced-motion: reduce)'))
+  const space=el.parentElement.querySelector('.usable')
+  let lastView,drag
+  function follow(v){
+    track=v;last=0;lastView=null;motion.clear()
+    live.current.onFollow(v)
+    if(v&&map)moveCamera(performance.now(),true)
+  }
+  const stop=()=>follow(false)
+  const down=e=>{drag=[e.clientX,e.clientY]}
+  const move=e=>{
+    if(drag&&e.buttons&&Math.hypot(e.clientX-drag[0],e.clientY-drag[1])>4){drag=null;stop()}
+  }
+  el.addEventListener('wheel',stop,{passive:true})
+  el.addEventListener('pointerdown',down)
+  el.addEventListener('pointermove',move)
+  el.addEventListener('dblclick',stop)
   const invalidate=()=>{dirty=true}
   const size=()=>[el.clientWidth,el.clientHeight]
   const tp=q=>new qq.LatLng(q.lat,q.lng)
-  function view(q,z){
+  function view(q,z,tracking=false){
     if(!map)return
     if(terrain)q=toWgs(q)
-    const right=el.clientWidth-el.parentElement.querySelector('.usable').clientWidth
-    q={...q,lng:q.lng+right*.5*360/(256*2**z)}
-    if(qq){map.setCenter(tp(q));map.setZoom(z)}
+    const origin=world(q)
+    const targetX=space.clientWidth*(tracking ? .445 : .5)
+    const targetY=tracking?space.offsetTop+space.clientHeight*.49:el.clientHeight/2
+    const factor=2**z
+    q=geographic({x:origin.x+(el.clientWidth/2-targetX)/factor,y:origin.y+(el.clientHeight/2-targetY)/factor})
+    if(qq){
+      if(Math.abs(map.getZoom()-z)>.008)map.setZoom(z)
+      map.setCenter(tp(q))
+    }
     else map.setView(ll(q),z,{animate:false})
     dirty=true
   }
+  function moveCamera(now,force=false){
+    const {s,p}=live.current
+    if(!s.trip||!map||!space.clientWidth)return
+    const next=motion.step(cameraTarget(s,p,space.clientWidth,space.clientHeight),now)
+    const factor=2**next.z
+    // Do not refresh the SDK for imperceptible subpixel movement.
+    if(!force&&lastView&&Math.hypot(next.x-lastView.x,next.y-lastView.y)*factor<.65&&Math.abs(next.z-lastView.z)<.012)return
+    lastView=next;last=now
+    view(geographic(next),next.z,true)
+  }
   function fit(g){
-    track=false
+    stop()
     if(!g||!map)return
     const lng=g.pts.map(q=>q.lng),lat=g.pts.map(q=>q.lat)
     const w=el.parentElement.querySelector('.usable').clientWidth,h=el.clientHeight,east=Math.max(...lng),west=Math.min(...lng),south=Math.min(...lat),north=Math.max(...lat)
@@ -70,7 +101,7 @@ export function createMap(el,canvas,live,click,status,open){
   function leaflet(){
     qq=null
     el.replaceChildren()
-    map=L.map(el,{attributionControl:false,zoomControl:false,zoomSnap:.1,zoomAnimation:false,minZoom:4,maxZoom:18})
+    map=L.map(el,{attributionControl:false,zoomControl:false,zoomSnap:0,zoomAnimation:false,minZoom:4,maxZoom:18})
     if(terrain)L.imageOverlay(ground,L.latLngBounds(toLL([96,384]),toLL([1152,1152]))).addTo(map)
     map.on('click',e=>pick(terrain?fromWgs(e.latlng.lat,e.latlng.lng):e.latlng));map.on('move zoom resize',invalidate)
     project=q=>map.latLngToContainerPoint(ll(terrain?toWgs(q):q))
@@ -101,22 +132,19 @@ export function createMap(el,canvas,live,click,status,open){
       if(disposed)return
       leaflet();status((e.message||'腾讯底图不可用')+' · 线路示意')
     }
-    fit(live.current.s.trip.g)
+    if(!live.current.s.trip)return
+    if(track)moveCamera(performance.now(),true)
+    else fit(live.current.s.trip.g)
     frame=requestAnimationFrame(draw)
   }
-  const ro=new ResizeObserver(()=>{invalidate();if(map&&!qq)map.invalidateSize()})
+  const ro=new ResizeObserver(()=>{invalidate();lastView=null;if(map&&!qq)map.invalidateSize()})
   ro.observe(el)
   function draw(now){
     frame=requestAnimationFrame(draw)
     const {s,p,first,tab,layers}=live.current
     if(!s.trip)return
     const {g,a,b,drops}=s.trip
-    if(track&&s.running&&now-(last||0)>380){
-      const pt=project(s.truck),w=el.parentElement.querySelector('.usable').clientWidth,h=el.clientHeight
-      const z=s.phase==='scout'||s.phase==='deliver'?12:terrain?12:10
-      if(!last||Math.abs(z-map.getZoom())>.1||pt.x<w*.23||pt.x>w*.77||pt.y<h*.28||pt.y>h*.72)view(s.truck,z)
-      last=now
-    }
+    if(track&&(s.running||s.phase==='end')&&now-last>=32)moveCamera(now)
     const windy=(layers.wind||tab==='wind')&&p.wind>0
     if(!windy&&!dirty&&!s.running&&context===s&&route===s.trip&&clip===first)return
     context=s;clip=first
@@ -144,7 +172,7 @@ export function createMap(el,canvas,live,click,status,open){
     if(layers.traffic||tab==='traffic'){
       stroke(jam,qq?'#fff':'#542f3b',10)
       const traffic=qq?['#008f83','#df8a0b','#e34b3e']:['#30dec1','#fabe53','#ff6857']
-      stroke(jam,traffic[p.flow>=1600?2:p.flow>=1000?1:0],6)
+      stroke(jam,traffic[p.flow>=jamLimit?2:p.flow>=1000?1:0],6)
       stroke(jam,'#ffffffaa',2,[2,18])
     }
     if(windy){
@@ -182,8 +210,11 @@ export function createMap(el,canvas,live,click,status,open){
       c.restore()
     }
     pin(g.at(0),'#68f6da','起点',-1);pin(g.at(g.length),'#b1cdff','终点',-1)
-    pin(g.at(a),'#ffa171',map.getZoom()>=11?'队尾':'',-1)
-    pin(g.at(b),'#ff9e8e',s.report?'已回传定位':'拥堵前端',1,-22)
+    const congested=p.flow>=jamLimit
+    if(congested||live.current.pick){
+      pin(g.at(a),'#ffa171',map.getZoom()>=11?'队尾':'',-1,-44)
+    }
+    if(congested||live.current.pick||s.report)pin(g.at(b),'#ff9e8e',s.report?'已回传定位':'拥堵前端',1,-38)
     if(first!=null)pin(g.at(first),'#ffec8a','区间端点',-1)
     drops.forEach((q,i)=>pin(q,'#87e9f9','配送 '+(i+1),-1,i*14-13))
     for(const q of g.stops)pin(g.at(q.m),'#ffe2a4',q.name,1)
@@ -206,6 +237,6 @@ export function createMap(el,canvas,live,click,status,open){
   function focus(q,z=14){stop();view(q,z)}
   return {fit,focus,locate:q=>focus(q),reset:()=>fit(live.current.s.trip.g),
     zoom:n=>{stop();if(map)map.setZoom(map.getZoom()+n)},
-    follow:v=>{track=v;last=null;if(v&&live.current.s.truck)view(live.current.s.truck,12)},invalidate,
-    destroy(){disposed=true;cancelAnimationFrame(frame);ro.disconnect();el.removeEventListener('wheel',stop);el.removeEventListener('pointerdown',stop);if(map)qq?map.destroy():map.remove()}}
+    follow,invalidate,
+    destroy(){disposed=true;cancelAnimationFrame(frame);ro.disconnect();el.removeEventListener('wheel',stop);el.removeEventListener('pointerdown',down);el.removeEventListener('pointermove',move);el.removeEventListener('dblclick',stop);if(map)qq?map.destroy():map.remove()}}
 }

@@ -1,3 +1,4 @@
+import {cameraMotion,cameraTarget,geographic} from './camera'
 import {fromWgs,toWgs} from './trip'
 import L from 'leaflet'
 import ground from '../assets/terrain.webp'
@@ -34,12 +35,21 @@ export function mapEngine(el,canvas,live,refs,fail){
     if(street)online.addTo(map)
     else map.removeLayer(online)
   }
-  let defaultZoom,head=0,follow=true,nextPan=0,serviceFramed=false
-  map.on('dragstart',()=>{follow=false})
+  let defaultZoom,head=0,follow=false,nextPan=0,serviceFramed=false
+  const camera=cameraMotion(reduce)
+  function setFollow(v){
+    follow=v;nextPan=0;serviceFramed=false;camera.clear()
+    live.current.onFollow(v)
+    if(v){
+      map.stop()
+      if(!live.current.s.running)trackTruck(performance.now())
+    }
+  }
+  map.on('dragstart dblclick',stopFollow)
   el.addEventListener('wheel',stopFollow,{passive:true})
-  function stopFollow(){follow=false}
+  function stopFollow(){setFollow(false)}
   function reset(animate=false){
-    follow=true;serviceFramed=false;nextPan=performance.now()+600
+    stopFollow()
     const compact=w>760&&w<=960
     const sx=Math.min(screen/670,vh/367,compact?(vh-245)/180:Infinity)
     const min=Math.max(w/1056,h/768)*1.002
@@ -64,7 +74,9 @@ export function mapEngine(el,canvas,live,refs,fail){
     screen=area.width;vh=area.height;head=area.y-el.getBoundingClientRect().y
     const d=Math.min(2,window.devicePixelRatio||1)
     canvas.width=Math.floor(w*d);canvas.height=Math.floor(h*d)
+    const keep=follow
     ctx.setTransform(d,0,0,d,0,0);reset()
+    if(keep)setFollow(true)
   }
   measure()
   const ro=new ResizeObserver(()=>{clearTimeout(timer);timer=setTimeout(measure,60)})
@@ -78,9 +90,8 @@ export function mapEngine(el,canvas,live,refs,fail){
     map.flyTo(center,12+Math.log2(k*1.5),{animate:!reduce.matches,duration:.78})
   }
   function locate(pt,zoom=false){
-    follow=distance(pt,truckPosition(live.current.s))<1;nextPan=performance.now()+850
+    stopFollow()
     const z=zoom?Math.min(defaultZoom+.63,15.8):map.getZoom()
-    if(follow)return frameTruck(pt,z)
     const k=2**(z-12)/1.5
     map.flyTo(toLL([pt[0]+(w-screen)/2/k,pt[1]+((h-vh)/2-head)/k]),z,{animate:!reduce.matches,duration:.65})
   }
@@ -237,28 +248,40 @@ export function mapEngine(el,canvas,live,refs,fail){
     ctx.font='500 12px NotoLocal,"Microsoft YaHei",sans-serif';ctx.fillStyle='#a2c8d9';ctx.fillText('场内示意',55,4)
     ctx.restore()
   }
+  function trackTruck(now){
+    const {s,p}=live.current
+    if(s.trip)return
+    if(s.lane){
+      if(!serviceFramed){
+        serviceFramed=true
+        frameTruck(serviceBay,Math.max(15.8,map.getZoom()))
+      }
+      return
+    }
+    const target=cameraTarget(s,p,screen,vh,defaultZoom)
+    // Near the eastern tile boundary, reserve enough space for the sidebar.
+    const room=(w-screen*.52+4)/(1152-s.x)
+    target.z=Math.min(16,Math.max(target.z,12+Math.log2(room*1.5)))
+    const next=camera.step(target,now)
+    const {lat,lng}=geographic(next)
+    const at=map.project([lat,lng],next.z)
+    const center=map.unproject(at.add([w/2-screen*.46,h/2-head-vh*.51]),next.z)
+    const delta=map.project(map.getCenter(),next.z).distanceTo(map.project(center,next.z))
+    if(delta>.5||Math.abs(next.z-map.getZoom())>.01)map.setView(center,next.z,{animate:false})
+  }
   function animate(now){
     frame=requestAnimationFrame(animate)
     if(now-prev<1000/46)return
     const {s,p,tab,layers}=live.current
     const dt=reduce.matches||(!s.running&&s.phase!=='ready')?0:Math.min(.08,(now-prev)/1000)
     prev=now;t+=dt
+    if(s.trip)return
+    if(follow&&s.running&&now>=nextPan){trackTruck(now);nextPan=now+30}
     const origin=map.latLngToContainerPoint(toLL([96,384]))
     scale=2**(map.getZoom()-12)/1.5;ox=origin.x-96*scale;oy=origin.y-384*scale
     ctx.clearRect(0,0,w,h)
     if(street){ctx.fillStyle='#12203412';ctx.fillRect(0,0,w,h)}
     const current=truckPosition(s),truck=project(current)
-    // Keep the rendezvous in the unobstructed viewport. Manual panning takes priority.
-    if(follow&&s.running&&s.lane&&!serviceFramed){
-      serviceFramed=true
-      frameTruck(serviceBay,Math.max(15.8,map.getZoom()))
-      nextPan=now+1200
-    }else if(follow&&s.running&&now>nextPan&&s.drones.some(d=>d.mode!=='aboard')&&
-      (truck[0]>screen-126||truck[1]>h-205)){
-      const ahead=Math.min(55,screen*.14/scale,h*.13/scale)
-      frameTruck(s.service&&s.x+ahead>=serviceBay[0]?serviceBay:onRoad(s.x+ahead),map.getZoom())
-      nextPan=now+1000
-    }
     const [site,A,B]=targets(p).map(project)
     const jam=project(onRoad(p.point-38))
     const primary=tab!=='traffic'
@@ -340,9 +363,9 @@ export function mapEngine(el,canvas,live,refs,fail){
     })
   }
   frame=requestAnimationFrame(animate)
-  return {focus(q,z=14){const p=toWgs(q);follow=false;map.flyTo([p.lat,p.lng],z,{duration:.35})},destroy(){cancelAnimationFrame(frame);clearTimeout(timer);ro.disconnect();el.removeEventListener('wheel',stopFollow);map.remove()},reset,locate,setBase,
+  return {follow:setFollow,focus(q,z=14){const p=toWgs(q);stopFollow();map.flyTo([p.lat,p.lng],z,{duration:.35})},destroy(){cancelAnimationFrame(frame);clearTimeout(timer);ro.disconnect();el.removeEventListener('wheel',stopFollow);map.remove()},reset,locate,setBase,
     zoom(by){
-      nextPan=performance.now()+450
+      stopFollow()
       const anchor=L.point(screen/2,vh/2+head)
       const z=clamp(map.getZoom()+by*.45,map.getMinZoom(),16)
       if(map.getZoom()===z)return
