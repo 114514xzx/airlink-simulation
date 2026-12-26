@@ -289,6 +289,15 @@ function Details({open,close,s,p,engine}){
   </>
 }
 
+// Position the light reflection on the active pane without rerendering the map.
+function reflectLight(e){
+  if(e.pointerType==='touch')return
+  const pane=e.target.closest('.nav,.playbar,.map-top .glass,aside .magic.panel,.legend,.zoom,.event')
+  if(!pane)return
+  const bounds=pane.getBoundingClientRect()
+  pane.style.setProperty('--glint-x',(e.clientX-bounds.left)+'px')
+  pane.style.setProperty('--glint-y',(e.clientY-bounds.top)+'px')
+}
 function Platform(){
   const live=useRef({s:blank(),p:{...defaults},tab:'main',layers:{traffic:true,wind:true,flights:true,labels:true,street:false}})
   const [s,setS]=useState(()=>{
@@ -385,7 +394,7 @@ function Platform(){
     }
   },[s.phase])
   const light=!!s.trip&&!s.trip.g.g70&&source==='腾讯地图'
-  return <div className={'shell'+(s.trip?' trip-map'+(light?' tencent':''):layers.street?' street':'')}>
+  return <div onPointerMove={light&&!reduced?reflectLight:undefined} className={'shell'+(s.trip?' trip-map'+(light?' tencent':''):layers.street?' street':'')}>
     <Symbols/>
     <Toaster theme={light?'light':'dark'} position="top-center" offset={74} duration={2100} visibleToasts={2} toastOptions={{className:'air-toast'}}/>
     <Header {...{tab,open,change}}/>
