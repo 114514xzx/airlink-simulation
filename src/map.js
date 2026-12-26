@@ -35,10 +35,10 @@ export function mapEngine(el,canvas,live,refs,fail){
     if(street)online.addTo(map)
     else map.removeLayer(online)
   }
-  let defaultZoom,head=0,follow=false,nextPan=0,serviceFramed=false
+  let defaultZoom,head=0,follow=false,nextPan=0
   const camera=cameraMotion(reduce)
   function setFollow(v){
-    follow=v;nextPan=0;serviceFramed=false;camera.clear()
+    follow=v;nextPan=0;camera.clear()
     live.current.onFollow(v)
     if(v){
       map.stop()
@@ -81,14 +81,6 @@ export function mapEngine(el,canvas,live,refs,fail){
   measure()
   const ro=new ResizeObserver(()=>{clearTimeout(timer);timer=setTimeout(measure,60)})
   ro.observe(el)
-  function frameTruck(pt,minZoom){
-    // At the east edge a pan alone is clamped by Leaflet. Reserve enough
-    // pixels for the sidebar and playback bar before choosing the zoom.
-    const k=Math.min(2**(16-12)/1.5,Math.max(2**(minZoom-12)/1.5,
-      (w-screen*.55+3)/(1152-pt[0]),(h*.49+3)/(1152-pt[1])))
-    const center=toLL([pt[0]+(w/2-screen*.55)/k,pt[1]-h*.01/k])
-    map.flyTo(center,12+Math.log2(k*1.5),{animate:!reduce.matches,duration:.78})
-  }
   function locate(pt,zoom=false){
     stopFollow()
     const z=zoom?Math.min(defaultZoom+.63,15.8):map.getZoom()
@@ -248,24 +240,31 @@ export function mapEngine(el,canvas,live,refs,fail){
     ctx.font='500 12px NotoLocal,"Microsoft YaHei",sans-serif';ctx.fillStyle='#a2c8d9';ctx.fillText('场内示意',55,4)
     ctx.restore()
   }
+  function flightHeight(d){
+    return d.mode==='land'?54:d.mode==='return'?36+18*clamp(1-gapTo(d.xy,truckPosition(live.current.s))*METERS/300,0,1):36
+  }
   function trackTruck(now){
     const {s,p}=live.current
     if(s.trip)return
-    if(s.lane){
-      if(!serviceFramed){
-        serviceFramed=true
-        frameTruck(serviceBay,Math.max(15.8,map.getZoom()))
-      }
-      return
-    }
     const target=cameraTarget(s,p,screen,vh,defaultZoom)
-    // Near the eastern tile boundary, reserve enough space for the sidebar.
-    const room=(w-screen*.52+4)/(1152-s.x)
-    target.z=Math.min(16,Math.max(target.z,12+Math.log2(room*1.5)))
+    // A truck at the service bay may still be waiting for a distant aircraft.
+    // Allow only the part hidden by the sidebar to extend past the terrain.
+    if(target.formation){
+      if(map.options.maxBounds===bounds)map.setMaxBounds(L.latLngBounds(toLL([96,384]),toLL([1550,1152])))
+    }else{
+      const room=(w-screen*.52+4)/(1152-s.x)
+      target.z=Math.min(16,Math.max(target.z,12+Math.log2(room*1.5)))
+    }
     const next=camera.step(target,now)
+    // Leaflet enforces its minimum zoom before projecting the tile bounds.
+    // Use the same scale here so the east edge cannot slide under the tools.
+    next.z=Math.max(next.z,map.getMinZoom())
     const {lat,lng}=geographic(next)
     const at=map.project([lat,lng],next.z)
-    const center=map.unproject(at.add([w/2-screen*.46,h/2-head-vh*.51]),next.z)
+    const centerPx=at.add([w/2-screen*.46,h/2-head-vh*.53])
+    const east=map.project(toLL([1152,768]),next.z).x
+    centerPx.x=Math.min(centerPx.x,east+w/2-screen-4)
+    const center=map.unproject(centerPx,next.z)
     const delta=map.project(map.getCenter(),next.z).distanceTo(map.project(center,next.z))
     if(delta>.5||Math.abs(next.z-map.getZoom())>.01)map.setView(center,next.z,{animate:false})
   }
@@ -298,7 +297,7 @@ export function mapEngine(el,canvas,live,refs,fail){
         let dest
         if(returning){
           const a=project(position(s,d)),b=project(recoveryTarget(s,d))
-          a[1]-=36*d.alt
+          a[1]-=flightHeight(d)*d.alt
           if(Math.hypot(a[0]-b[0],a[1]-b[1])<15)return
           if(!d.toService&&Math.hypot(b[0]-truck[0],b[1]-truck[1])>55){
             // Show the predicted meeting point on the road, separate from T-01.
@@ -344,7 +343,14 @@ export function mapEngine(el,canvas,live,refs,fail){
             ctx.fillStyle=grad;ctx.beginPath();ctx.arc(0,0,radius,0,Math.PI*2);ctx.fill();ctx.restore()
           }
         }
-        xy[1]-=36*d.alt+3*Math.sin(t*2.8+i)
+        const landing=d.mode==='land'
+        const altitude=flightHeight(d)
+        xy[1]-=altitude*d.alt+3*d.alt*Math.sin(t*2.8+i)
+        if(landing){
+          xy[0]+=((i-1)*20-6)*(1-d.alt)
+          xy[1]-=11*(1-d.alt)
+        }
+        refs.current['d'+i]?.style.setProperty('--air-scale',landing ? .4+.6*d.alt : 1)
         if(d.mode==='standby'){xy[0]+=(i-1)*62;xy[1]-=48}
         if(d.toService&&d.mode==='return'&&parked(s)&&(xy[0]<0||xy[1]<head)){
           const [bx,by]=project(serviceBay)

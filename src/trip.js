@@ -153,8 +153,11 @@ function home(s,d,p,sec){
   }
   if(s.wait||d.aim.m<=s.x)d.aim=s.truck
   if(move(d,sec,p)&&gap(d.xy,s.truck)<Math.max(12,sec*22)){
-    d.mode='aboard';d.alt=0;d.speed=0;d.aim=d.stop=null;d.toService=false
-    note(s,'U-0'+(1+d.i)+' 已随车回收')
+    // Matching the vehicle's position starts descent. Stay attached to the
+    // moving roof until touchdown, without introducing a vehicle stop.
+    d.mode='land';d.xy=s.truck;d.speed=s.truckSpeed/3.6
+    d.aim=d.stop=null;d.toService=false
+    note(s,'U-0'+(1+d.i)+(s.wait?' 抵达停靠点，正在降落':' 已追上 T-01，正在同步降落'))
   }
 }
 function recall(d){
@@ -169,6 +172,12 @@ export function driveTrip(s,dt,p){
   const inJam=s.x>=a&&s.x<b
   // Fast-forward only uneventful road segments, never skip a queue boundary.
   s.rate=active?(s.phase==='scout'?24:55):inJam?65:500
+  // Ease out of fast-forward on final approach. The simulation clock is
+  // shared by every unit, so their relative speeds and intercept stay intact.
+  if(active&&s.drones.every(d=>['aboard','return','land'].includes(d.mode))){
+    const far=Math.max(...s.drones.map(d=>d.mode==='return'?gap(d.xy,s.truck):0))
+    s.rate=24+31*clamp((far-350)/850,0,1)
+  }
   let sec=dt*s.rate
   s.truckSpeed=s.wait?0:inJam?Math.min(72,speedFor(p.flow)):72
   const next=s.drones.find(d=>d.stop)?.stop
@@ -228,6 +237,14 @@ export function driveTrip(s,dt,p){
       }
       d.done=true;recall(d)
     }else if(d.mode==='return')home(s,d,p,sec)
+    else if(d.mode==='land'){
+      d.xy=s.truck;d.speed=s.truckSpeed/3.6
+      d.alt=Math.max(0,d.alt-dt/1.3)
+      if(!d.alt){
+        d.mode='aboard';d.speed=0
+        note(s,'U-0'+(1+d.i)+' 已回收至车顶')
+      }
+    }
   }
   if(s.drones.every(d=>d.mode==='aboard')){
     if(s.x>=g.length){

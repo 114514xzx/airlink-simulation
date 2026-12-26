@@ -67,7 +67,7 @@ main{height:calc(100dvh - var(--header));position:relative;isolation:isolate}
 .pin .control:hover img{scale:1.08}
 .map-truck span,.flying span,.destname{font-size:13px;letter-spacing:.4px;font-weight:700;padding:5px 10px;background:#0b1724ed;color:#f2f9ff;border:1px solid color-mix(in srgb,var(--accent) 46%, transparent);border-radius:7px;box-shadow:0 2px 9px #0004}
 .map-truck span,.flying span{position:absolute;top:calc(100% - 7px);color:var(--accent)}
-.flying img{width:76px}
+.flying img{width:76px;transform:scale(var(--air-scale,1))}
 .pin .flying span{top:0;transform:translateY(-74%)}
 .pin .destination{height:44px;width:44px;display:grid;place-items:center;border-radius:50%}
 .package{width:37px;height:37px;display:grid;place-items:center;color:#081e28;background:var(--accent);border:2px solid #dbf9ffcf;border-radius:50%;box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 15%,transparent),0 0 28px color-mix(in srgb,var(--accent) 30%,transparent),0 4px 6px #0005}

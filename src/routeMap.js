@@ -1,6 +1,6 @@
 import {cameraMotion,cameraTarget,geographic,world} from './camera'
 import L from 'leaflet'
-import {point,demo,toWgs,fromWgs} from './trip'
+import {point,demo,toWgs,fromWgs,gap} from './trip'
 import {toLL,jamLimit} from './engine'
 import ground from '../assets/terrain.webp'
 import truck from '../assets/truck.png'
@@ -70,7 +70,7 @@ export function createMap(el,canvas,live,click,status,open){
     if(terrain)q=toWgs(q)
     const origin=world(q)
     const targetX=space.clientWidth*(tracking ? .445 : .5)
-    const targetY=tracking?space.offsetTop+space.clientHeight*.49:el.clientHeight/2
+    const targetY=tracking?space.offsetTop+space.clientHeight*.51:el.clientHeight/2
     const factor=2**z
     q=geographic({x:origin.x+(el.clientWidth/2-targetX)/factor,y:origin.y+(el.clientHeight/2-targetY)/factor})
     if(qq){
@@ -106,6 +106,17 @@ export function createMap(el,canvas,live,click,status,open){
     map.on('click',e=>pick(terrain?fromWgs(e.latlng.lat,e.latlng.lng):e.latlng));map.on('move zoom resize',invalidate)
     project=q=>map.latLngToContainerPoint(ll(terrain?toWgs(q):q))
   }
+  // The icon moves vertically during descent while its geographic position
+  // stays on the roof. Use the same screen coordinates for hit testing.
+  function spritePoint(q,d){
+    const {x,y}=project(q)
+    if(d?.mode==='land')return {x:x+((d.i-1)*20-6)*(1-d.alt),y:y-54*d.alt-11*(1-d.alt)}
+    if(d?.mode==='return'){
+      const near=Math.max(0,1-gap(q,live.current.s.truck)/260)
+      return {x,y:y-54*d.alt*near*near*(3-2*near)}
+    }
+    return {x,y}
+  }
   function pick(q){
     const {s}=live.current
     if(live.current.pick){click(q);return}
@@ -113,7 +124,7 @@ export function createMap(el,canvas,live,click,status,open){
     const units=[s.truck,...s.drones.map(d=>d.mode==='aboard'?null:d.xy)]
     for(let i=units.length-1;i>=0;i--){
       if(!units[i])continue
-      const pos=project(units[i])
+      const pos=spritePoint(units[i],s.drones[i-1])
       if(Math.hypot(pos.x-target.x,pos.y-target.y)<26){open(i);break}
     }
   }
@@ -218,13 +229,34 @@ export function createMap(el,canvas,live,click,status,open){
     if(first!=null)pin(g.at(first),'#ffec8a','区间端点',-1)
     drops.forEach((q,i)=>pin(q,'#87e9f9','配送 '+(i+1),-1,i*14-13))
     for(const q of g.stops)pin(g.at(q.m),'#ffe2a4',q.name,1)
-    if(layers.flights)for(const d of s.drones)if(d.mode!=='aboard'&&d.aim)stroke([project(d.xy),project(d.aim)],['#f79e32','#159789','#5086f2'][d.i],3,[7,7])
+    const close=Math.min(1,Math.max(0,(map.getZoom()-14)/3))
+    const ink=['#f79e32','#159789','#5086f2']
+    if(layers.flights)for(const d of s.drones)if(d.mode!=='aboard'&&d.aim)
+      stroke([spritePoint(d.xy,d),project(d.aim)],ink[d.i],3,[7,7])
     function sprite(q,i){
-      const {x,y}=project(q),img=icons[i],k=i?46:52
+      const d=s.drones[i-1],{x,y}=spritePoint(q,d),img=icons[i]
+      const landing=d?.mode==='land'
+      const k=i?(46+close*26)*(landing ? .4+.6*d.alt : 1):52+close*58
       if(img.naturalWidth){
         c.shadowColor='#001521ab';c.shadowBlur=7
         c.drawImage(img,x-k/2,y-k*.31,k,k*.62)
         c.shadowBlur=0
+      }
+      if((d?.mode==='return'||landing)&&layers.labels){
+        const label='U-0'+i+(landing?' · 降落中':'')
+        c.save()
+        c.font='600 12px "Microsoft YaHei", sans-serif';c.textAlign='center'
+        const width=c.measureText(label).width+18
+        const left=x-width/2,top=y-k*.31-32
+        c.fillStyle=qq?'#fffffff7':'#082535f5';c.shadowColor='#05203638';c.shadowBlur=7
+        c.beginPath();c.roundRect(left,top,width,24,8);c.fill()
+        c.shadowBlur=0;c.fillStyle=qq?'#103649':'#e2f9ff'
+        c.fillText(label,x,top+16)
+        if(landing){
+          c.lineWidth=3;c.lineCap='round';c.strokeStyle=ink[i-1]
+          c.beginPath();c.moveTo(left+6,top+24);c.lineTo(left+6+(width-12)*(1-d.alt),top+24);c.stroke()
+        }
+        c.restore()
       }
     }
     if(layers.flights&&s.phase==='ready'){

@@ -17,8 +17,12 @@ const assert=require('node:assert/strict')
   })
   await page.addInitScript(()=>{
     const ctx=CanvasRenderingContext2D.prototype
-    const {clearRect,arc,drawImage,moveTo,lineTo,stroke}=ctx
-    let pins=[],start,end,span
+    const {clearRect,arc,drawImage,moveTo,lineTo,stroke,fillText}=ctx
+    let pins=[],units=[],start,end,span
+    ctx.fillText=function(label,...args){
+      if(label==='U-02 · 降落中'&&this.canvas.matches('.world>canvas'))window.frameData.landing=true
+      return fillText.call(this,label,...args)
+    }
     ctx.moveTo=function(x,y){start={x,y};return moveTo.call(this,x,y)}
     ctx.lineTo=function(x,y){end={x,y};return lineTo.call(this,x,y)}
     ctx.stroke=function(...args){
@@ -26,7 +30,7 @@ const assert=require('node:assert/strict')
       return stroke.apply(this,args)
     }
     ctx.clearRect=function(...args){
-      if(this.canvas.matches('.world>canvas'))pins=[]
+      if(this.canvas.matches('.world>canvas')){pins=[];units=[]}
       return clearRect.apply(this,args)
     }
     ctx.arc=function(x,y,r,...args){
@@ -34,8 +38,10 @@ const assert=require('node:assert/strict')
       return arc.call(this,x,y,r,...args)
     }
     ctx.drawImage=function(img,...args){
-      if(args[2]===52&&this.canvas.matches('.world>canvas')){
-        window.frameData={x:args[0]+26,y:args[1]+52*.31,pins,span}
+      if(this.canvas.matches('.world>canvas')){
+        const [left,top,width,height]=args
+        units.push({x:left+width/2,y:top+height/2,width})
+        window.frameData={...units[0],units,pins,span}
       }
       return drawImage.call(this,img,...args)
     }
@@ -53,6 +59,26 @@ const assert=require('node:assert/strict')
   }
   const checkFocus=d=>{
     assert.ok(Math.abs(d.x/d.w-.46)<.1&&Math.abs(d.y/d.h-.51)<.13,'truck near centre')
+  }
+  if(process.argv.includes('--recovery')){
+    await click('[aria-label="仿真倍速"]')
+    await page.getByText('2×',{exact:true}).click()
+    await click('.play')
+    await page.waitForFunction(()=>['U-02','U-03'].every(id=>[...document.querySelectorAll('.vehicle')].some(el=>el.textContent.includes(id)&&el.textContent.includes('追车中'))),null,{timeout:35000})
+    const wide=await shot('return')
+    assert.ok(wide.units.length>=3)
+    await page.waitForFunction(()=>window.frameData?.landing&&window.frameData.units[1].width<60)
+    await page.evaluate(()=>document.querySelector('.play').click())
+    const near=await shot('landing')
+    assert.ok(near.span>wide.span*2&&near.width>wide.width)
+    assert.ok(near.units.length>=2&&near.units[1].y<near.y)
+    for(const f of [wide,near])for(const pt of f.units)
+      assert.ok(pt.x>40&&pt.x<f.w-45&&pt.y>130&&pt.y<f.h-12,'all aircraft in view')
+    await click('.play')
+    await page.locator('.vehicle:has-text("U-02"):has-text("已回收")').waitFor()
+    assert.deepEqual(calls,[]);assert.deepEqual(errors,[])
+    console.log('OK: frame fleet, focus approach, descend and recover')
+    return
   }
   await click('.play')
   await page.locator('.follow-truck[aria-pressed=true]').waitFor()

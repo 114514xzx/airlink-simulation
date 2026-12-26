@@ -100,7 +100,7 @@ function Fleet({s,open,order,setOrder}){
       const busy=i&&d.mode!=='aboard'
       let detail=taskName(s,i)
       if(!i&&!s.trip&&s.phase!=='ready')detail=parked(s)?'竹岐服务区 · 停妥':Math.round(s.truckSpeed)+' km/h · '+(s.lane?'场内' :'G70')
-      if(busy)detail=d.mode==='standby'?'竹岐服务区':d.mode==='return'?(d.toService?'距服务区 ':'距货车 ')+rangeToRecovery(s,d):d.speed.toFixed(1)+' m/s · '+(i===1?'巡查':s.trip?d.task:stops[i-2].name)
+      if(busy)detail=d.mode==='land'?(s.wait||parked(s)?'停靠点 · 车顶降落':'随车同步降落'):d.mode==='standby'?'竹岐服务区':d.mode==='return'?(d.toService?'距服务区 ':'距货车 ')+rangeToRecovery(s,d):d.speed.toFixed(1)+' m/s · '+(i===1?'巡查':s.trip?d.task:stops[i-2].name)
       return <motion.button type="button" whileHover={{x:2}} whileTap={{scale:.97}} className="vehicle" key={id} onClick={()=>open(i)}>
         <img src={pics[i]} alt=""/>
         <div className="vinfo"><b>{id} <span>{jobs[i]}</span></b><small>{detail}</small></div>
@@ -238,7 +238,7 @@ function MapUI({update,routes,editing,following,s,p,open,engine,nodes,layers,set
         <Button type="text" className="map-truck" onClick={()=>open(0)}><img src={truck} alt="运输车"/><span>T-01{s.phase!=='ready'&&<> · {parked(s)?'服务区停妥':(s.lane?'进场 ':'')+Math.round(s.truckSpeed)+' km/h'}</>}</span></Button>
       </div>
       {s.drones.map((d,i)=><div className="pin" key={i} ref={ref('d'+i)} style={{'--accent':colors[i+1]}}>
-        <Button type="text" className="flying" onClick={()=>open(i+1)}><img src={pics[i+1]} alt=""/><span>{names[i+1]}</span></Button>
+        <Button type="text" className="flying" onClick={()=>open(i+1)}><img src={pics[i+1]} alt=""/><span>{names[i+1]}{d.mode==='land'?' · 降落中':''}</span></Button>
       </div>)}
     </div>}
   </>
@@ -280,7 +280,7 @@ function Details({open,close,s,p,engine}){
         <p>解堵后货车随车流恢复巡航。每架返航机根据风向、风速和货车行驶路线预判会合位置，优先追车。只有来不及在入口前会合的无人机才飞往竹岐服务区。进场前若都能追上，货车继续沿 G70 行驶。服务区入口、车道与机位均为示意。</p></>}
         <p>巡查期间，点击地图右下角的「3D 巡查」展开模拟机载视角。可切换斜视和俯视，按 Esc 或点「返回地图」收起。巡查结束后自动关闭画面，显示配送航线。道路周边为示意建模，画面随模拟车流变化。</p>
         <p>试着把车流调至畅通，或把风速调至 10 m/s 以上。风速超限时系统暂停起飞并召回在空机组。关闭自动调度可手动确认巡查与配送。</p>
-        <p>开始后自动跟随货车，接近拥堵区时放大，解堵后恢复巡航视野。拖动、缩放或定位会暂停跟随，可点导航箭头或从左上角菜单选择「跟随货车」恢复。时间按演示速度压缩，长线巡航会自动快进。重置会恢复初始参数并清空本轮记录。</p>
+        <p>开始后自动跟随货车，接近拥堵区时放大，返航时保持车机同框，接近货车后拉近展示车顶回收。拖动、缩放或定位会暂停跟随，可点导航箭头或从左上角菜单选择「跟随货车」恢复。时间按演示速度压缩，长线巡航会自动快进。重置会恢复初始参数并清空本轮记录。</p>
         <p>路况、任务点和随车起降均为仿真假设。风况默认由滑块设定，可在「低空风场」点「当地风况」导入监测路段附近的 10 米模型风。航线用于展示调度过程，未考虑空域、地形净空与续航限制。仅供软件演示。</p>
       </>}
       <p>地图数据来自 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>（ODbL），离线地形使用 <a href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a> · <a href="https://openmaptiles.org" target="_blank" rel="noreferrer">© OpenMapTiles</a> 矢量路网。街道图优先显示本地路网，联网时由 OpenFreeMap 更新可见区域。</p>

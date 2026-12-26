@@ -46,24 +46,32 @@ export function cameraTarget(s,p,w,h,terrainZoom){
   const approach=trip?clamp(length*.045,500,10000):540
   const focus=p.flow>=jamLimit&&inside&&toQueue<approach
   const delivering=s.drones.slice(1).some(d=>['rise','out','work'].includes(d.mode))
-  if(!focus&&!delivering)return {...frame,...center,z:cruise,mode:'cruise'}
+  const recovering=s.drones.some(d=>['return','standby','land'].includes(d.mode))
+  if(!focus&&!delivering&&!recovering)return {...frame,...center,z:cruise,mode:'cruise'}
   const points=[center]
-  if(delivering){
-    for(const d of s.drones.slice(1)){
+  if(delivering||recovering){
+    // Frame actual aircraft positions, not a distant predicted rendezvous.
+    // During overlapping sorties keep the outbound destinations in view too.
+    const destinations=[]
+    for(const d of s.drones){
       if(d.mode==='aboard')continue
       points.push(world(trip?d.xy:scene(position(s,d))))
-      if(['rise','out','work'].includes(d.mode))points.push(world(trip?d.aim:scene(stops[d.i-1].pos)))
+      if(d.i&&['rise','out','work'].includes(d.mode))destinations.push(world(trip?d.aim:scene(stops[d.i-1].pos)))
     }
+    if(recovering)frame.formation=bounds(points)
+    points.push(...destinations)
   }else if(trip)points.push(...queueBounds(trip))
   else for(let x=begin;x<=end;x++)points.push(world(scene(onRoad(x))))
   const box=bounds(points)
   const spanX=box.right-box.left,spanY=box.bottom-box.top
-  const z=clamp(Math.log2(Math.min(w*.47/(spanX||1e-9),h*.44/(spanY||1e-9))),3,16)
-  const progress=delivering?1:clamp(1-toQueue/approach,0,1)
+  const close=recovering&&!delivering
+  const maxZoom=close&&trip&&!trip.g.g70?17.8:16
+  const z=clamp(Math.log2(Math.min(w*.47/(spanX||1e-9),h*(recovering ? .36 : .44)/(spanY||1e-9))),3,maxZoom)
+  const progress=(delivering||recovering)?1:clamp(1-toQueue/approach,0,1)
   const t=progress*progress*(3-2*progress)
   return {
     ...frame,x:mix(center.x,(box.left+box.right)/2,t),y:mix(center.y,(box.top+box.bottom)/2,t),
-    z:mix(cruise,z,t),mode:delivering?'delivery':'queue'
+    z:mix(cruise,z,t),mode:delivering?'delivery':recovering?'recovery':'queue'
   }
 }
 
@@ -86,7 +94,17 @@ export function cameraMotion(reduced){
       }
       // Compressed time can advance several kilometres in a single frame.
       // Do not let zoom-out lag leave the vehicle outside the visible map.
-      const {truck,w,h}=target
+      const {truck,w,h,formation}=target
+      if(formation){
+        // Pan and zoom settle at different rates. Constrain the damped frame
+        // too, including after a recall, a change of target or fast playback.
+        const {left,right,top,bottom}=formation
+        current.z=Math.min(current.z,Math.log2(Math.min(w*.54/(right-left||1e-9),h*.40/(bottom-top||1e-9))))
+        const dx=w*.27*2**-current.z,dy=h*.20*2**-current.z
+        current.x=clamp(current.x,right-dx,left+dx)
+        current.y=clamp(current.y,bottom-dy,top+dy)
+        return {x:current.x,y:current.y,z:current.z,mode:target.mode}
+      }
       const unit=2**-current.z
       const dx=w*unit*.25,dy=h*unit*.24
       current.x=clamp(current.x,truck.x-dx,truck.x+dx)

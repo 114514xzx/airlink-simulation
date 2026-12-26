@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {cameraMotion,cameraTarget,geographic,world} from '../src/camera.js'
 import {blank,defaults,trafficZone} from '../src/engine.js'
-import {mission,plan,geometry} from '../src/trip.js'
+import {mission,plan,geometry,driveTrip} from '../src/trip.js'
 
 const target=(s,params={})=>cameraTarget(s,{...defaults,...params},990,620)
 function drive(s,x){
@@ -70,4 +70,73 @@ test('accelerated cruise cannot outrun the camera while zooming out',()=>{
   const reduced=cameraMotion({matches:true})
   reduced.step(jam,0)
   assert.equal(reduced.step(next,40).z,next.z)
+})
+
+test('frame every returning aircraft through a split, then tighten for the last one',()=>{
+  const s=mission(plan())
+  drive(s,s.trip.a)
+  const [scout,a,b]=s.drones
+  Object.assign(scout,{mode:'return',xy:s.trip.g.at(s.x+4000)})
+  Object.assign(a,{mode:'return',xy:s.trip.g.at(s.x-3500)})
+  Object.assign(b,{mode:'return',xy:s.trip.g.at(s.x+40)})
+  const camera=cameraMotion({matches:false})
+  const wide=target(s)
+  assert.equal(wide.mode,'recovery')
+  function fits(frame){
+    for(const q of [s.truck,...s.drones.filter(d=>d.mode!=='aboard').map(d=>d.xy)]){
+      const pt=world(q)
+      assert.ok(Math.abs(pt.x-frame.x)*2**frame.z<990*.28)
+      assert.ok(Math.abs(pt.y-frame.y)*2**frame.z<620*.21)
+    }
+  }
+  fits(camera.step(wide,0))
+  scout.mode='aboard'
+  fits(camera.step(target(s),45))
+  a.mode='aboard'
+  const landing=target(s)
+  assert.ok(landing.z>wide.z+2)
+  fits(camera.step(landing,95))
+  // A distant drone joins the return while the view is already close.
+  camera.step(landing,245)
+  a.mode='return'
+  fits(camera.step(target(s),260))
+  a.mode=b.mode='aboard'
+  assert.equal(target(s,{flow:250}).mode,'cruise')
+})
+
+test('G70 includes aircraft waiting at the bay, and frames the truck on the service lane',()=>{
+  const s=blank()
+  s.x=870
+  const d=s.drones[1]
+  Object.assign(d,{mode:'standby',xy:[1060,999]})
+  const far=target(s,{flow:300})
+  assert.equal(far.mode,'recovery')
+  s.x=1046;s.lane=50
+  const near=target(s,{flow:300})
+  assert.ok(near.z>far.z)
+  d.mode='land'
+  assert.equal(target(s).z,16)
+})
+
+test('all long-route arrivals descend with the moving truck before recovery',()=>{
+  const s=mission(plan()),seen=new Set(),progress=new Map()
+  s.running=true
+  for(let j=0;j<2400&&s.running;j++){
+    const before=s.x
+    driveTrip(s,.025,defaults)
+    for(const d of s.drones){
+      if(d.mode!=='land')continue
+      assert.ok(s.x>before)
+      assert.deepEqual(d.xy,s.truck)
+      assert.ok(d.alt>0&&d.alt<(progress.get(d.i)??2))
+      progress.set(d.i,d.alt)
+      seen.add(d.i)
+      const frame=target(s)
+      assert.ok(frame.formation)
+      if(s.drones.every(other=>other===d||other.mode==='aboard'))assert.ok(frame.z>17)
+    }
+  }
+  assert.equal(seen.size,3)
+  assert.ok(s.drones.every(d=>d.mode==='aboard'))
+  assert.equal(s.delivered,2)
 })
