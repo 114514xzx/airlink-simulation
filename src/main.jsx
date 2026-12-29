@@ -1,16 +1,21 @@
+import {useWeather} from './useWeather'
+import {Header,IconBtn,reflectLight} from './Header'
+import City from './City'
 import RouteEditor from './RouteEditor'
 import {mission,driveTrip,plan,demo as planGeo,tripUnit,tripTask,tripLabel,km,gap,toWgs} from './trip'
 import {createMap} from './routeMap'
+import {useLook,settingsVisible} from './uiPreferences'
+import {prepareMaps,mapName} from './mapSources'
 import {Dispatch,Atmosphere} from './Dispatch'
 import {holdReason} from './vision'
 import React,{useState,useRef,useEffect} from 'react'
 import {createRoot} from 'react-dom/client'
-import {Button,Tooltip,Segmented,Slider,Select,Switch,Dropdown,Popover,Dialog,Panel,Count,BlurFade,pop} from './controls'
+import {Button,Tooltip,Segmented,Slider,Select,Switch,Dropdown,Popover,Dialog,Panel,Count,MapDock,pop} from './controls'
 import {FleetOrder,SpeedCurve,Steps} from './instruments'
 import {toast,Toaster} from 'sonner'
 import {Symbols} from './icons'
 import {motion,AnimatePresence,MotionConfig,useReducedMotion} from 'motion/react'
-import {MapPinned,Route,Wind,CloudDownload,ChevronDown,RotateCcw,SlidersHorizontal,Drone,Car,ArrowUp,Package,Check,LocateFixed,Plus,Minus,Layers,TriangleAlert,MapPin,Maximize,Minimize,CircleHelp,Pause,Play,History,ChevronRight,Radio,Navigation,Waypoints,ShieldAlert,CheckCircle2} from './icons'
+import {MapPinned,Route,Wind,CloudDownload,ChevronDown,RotateCcw,SlidersHorizontal,Drone,Car,ArrowUp,Package,Check,LocateFixed,Plus,Minus,Layers,TriangleAlert,MapPin,CircleHelp,Pause,Play,ChevronRight,Radio,Navigation,Waypoints,ShieldAlert,CheckCircle2} from './icons'
 import {mapEngine} from './map'
 import ScoutView from './ScoutView'
 import {defaults,dirs,colors,jobs,names,limit,stops,STEP,level,speedFor,blank,stamp,start,tick,modeLabel,truckLabel,truckPosition,distance,METERS,parked,serviceBay,snapshot,position,onRoad,toLL,flightPath,airSpeed,targets,note} from './engine'
@@ -22,6 +27,7 @@ import 'leaflet/dist/leaflet.css'
 import '../assets/fonts/cn.css'
 import './styles.css'
 import './tencent.css'
+import './city.css'
 
 const pics=[truck,u1,u2,u3],trafficNames=['畅通','缓行','拥堵'],trafficColors=['var(--free,#36e6af)','var(--slow,#ffbd50)','var(--jam,#ff7368)']
 const tabs=[['main','协同仿真',MapPinned],['traffic','交通路况',Route],['wind','低空风场',Wind]]
@@ -33,31 +39,6 @@ function rangeToRecovery(s,d){
 const units=['G70 福银高速','前方路况巡查','汤院村 · 物资配送','梧桐下村 · 物资配送']
 const bearing=deg=>dirs[Math.round(deg/45)%8]
 const primary='var(--mint)'
-function IconBtn({title,icon:Icon,...props}){
-  return <Tooltip title={title}><Button type="text" aria-label={title} icon={<Icon key={title} size={19} initial={{opacity:.5,scale:.8}} animate={{opacity:1,scale:1}} transition={pop}/>} {...props}/></Tooltip>
-}
-function Brand(){
-  return <div className="brand"><svg viewBox="0 0 48 40" aria-hidden="true"><defs><linearGradient id="wing" x2="1" y2="1"><stop stopColor="#7affdf"/><stop offset="1" stopColor="#16d6bb"/></linearGradient></defs><path fill="url(#wing)" d="M1 29 18 4h11L12 29zM14 35 35 4h11L25 35z"/><path fill="#ecfffc" d="M30 35 45 13l2 12-7 10z"/></svg><b>翼路智联</b><span>车机协同仿真平台</span></div>
-}
-function Clock(){
-  const [now,set]=useState(new Date())
-  useEffect(()=>{const timer=setInterval(()=>set(new Date()),1000);return ()=>clearInterval(timer)},[])
-  return <time>{now.toTimeString().slice(0,8)}</time>
-}
-function Header({tab,open,change}){
-  const reduced=useReducedMotion()
-  const [full,setFull]=useState(false)
-  useEffect(()=>{const fn=()=>setFull(!!document.fullscreenElement);document.addEventListener('fullscreenchange',fn);return ()=>document.removeEventListener('fullscreenchange',fn)},[])
-  return <header>
-    <BlurFade delay={.035} duration={.32}><Brand/></BlurFade>
-    <Segmented className="nav" aria-label="仿真视图" options={tabs.map(([value,label,Icon])=>({value,
-      label:<><Icon size={17} animate={tab===value&&!reduced?{rotate:[-7,4,0],scale:[.88,1.1,1]}:{rotate:0,scale:1}} transition={{duration:.3}}/>{label}</>
-    }))} value={tab} onChange={change}/>
-    <div className="head-tools"><span className="status"><i/>仿真模式</span><Clock/><div className="divider"/>
-    <IconBtn title="任务日志" icon={History} onClick={()=>open('log')}/><IconBtn title="使用说明" icon={CircleHelp} onClick={()=>open('help')}/>
-    {document.fullscreenEnabled&&<IconBtn className="full" title={full?'退出全屏':'全屏'} icon={full?Minimize:Maximize} onClick={()=>(full?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>toast.error("浏览器未允许切换全屏"))}/>}</div>
-  </header>
-}
 function Range({flow=false,p,update}){
   const val=flow?p.flow:p.wind
   const title=flow?'交通流量':'环境风速'
@@ -124,31 +105,10 @@ function RoadPanel({s,p,update}){
   </Panel>
 }
 function WindPanel({s,p,update}){
-  const [loading,setLoading]=useState(false)
-  const request=useRef(null)
-  useEffect(()=>()=>request.current?.abort(),[])
-  async function getWeather(){
-    const controller=new AbortController()
-    request.current=controller
-    const timeout=setTimeout(()=>controller.abort('timeout'),7500)
-    setLoading(true)
-    try{
-      const q=s.trip&&toWgs(s.trip.g.at(s.trip.b))
-      const [lat,lng]=q?[q.lat,q.lng]:toLL(onRoad(p.point))
-      const url='https://api.open-meteo.com/v1/forecast?latitude='+lat.toFixed(4)+'&longitude='+lng.toFixed(4)+'&current=wind_speed_10m,wind_direction_10m&wind_speed_unit=ms&timezone=Asia%2FShanghai'
-      const response=await fetch(url,{signal:controller.signal})
-      if(!response.ok)throw new Error('weather')
-      const {current}=await response.json()
-      if(!Number.isFinite(current.wind_speed_10m)||!Number.isFinite(current.wind_direction_10m)||!current.time)throw new Error('missing')
-      if(current.wind_speed_10m>15){toast.warning('当地风速超过滑块量程，已保留当前参数');return}
-      const next={wind:Math.round(current.wind_speed_10m*10)/10,dir:Math.round(current.wind_direction_10m)%360,weather:current.time.replace('T',' ').slice(5)}
-      if(!controller.signal.aborted){update(next);toast.success('已导入当地风况')}
-    }catch(e){
-      if(!controller.signal.aborted||controller.signal.reason==='timeout')toast.warning('暂时无法读取当地风况，已保留当前参数')
-    }finally{
-      clearTimeout(timeout);setLoading(false)
-    }
-  }
+  const {getWeather,loading}=useWeather(()=>{
+    const q=s.trip&&toWgs(s.trip.g.at(s.trip.b))
+    return q?[q.lat,q.lng]:toLL(onRoad(p.point))
+  },update,15)
   return <Panel className="extra">
     <div className="title"><h2><Wind/>风场模拟</h2><span style={{color:holdReason(p)?'var(--slow,#ffc066)':primary}}>{holdReason(p)?'暂停放飞':'风速未超限'}</span></div>
     <div className="windrow"><div className="rose">N<motion.span animate={{rotate:p.dir+180}} transition={{type:'spring',damping:20}}><ArrowUp size={38}/></motion.span></div>
@@ -208,9 +168,9 @@ function MapUI({update,routes,editing,following,s,p,open,engine,nodes,layers,set
         <Dispatch {...{p,s,update}} locate={()=>engine.current.locate(points[2],true)}/>
       </div>
       <div className="compass"  title="地图正北"><b>N</b><svg viewBox="0 0 36 48" aria-hidden="true"><path d="m18 1 11 28-11-6-11 6z" fill="#eef8ff"/><path d="m18 47 11-18-11-6-11 6z" fill="#647c91"/></svg></div>
-      <div className="zoom glass"><IconBtn title="放大地图" icon={Plus} onClick={()=>engine.current.zoom(1)}/><IconBtn title="缩小地图" icon={Minus} onClick={()=>engine.current.zoom(-1)}/>
+      <MapDock><IconBtn title="放大地图" icon={Plus} onClick={()=>engine.current.zoom(1)}/><IconBtn title="缩小地图" icon={Minus} onClick={()=>engine.current.zoom(-1)}/>
         {s.phase!=='ready'&&<IconBtn title={following?'暂停跟随货车':'跟随货车'} aria-pressed={following} className="follow-truck" icon={Navigation} onClick={()=>engine.current.follow(!following)}/>}
-        <IconBtn title="恢复全局视野"  icon={LocateFixed} onClick={()=>engine.current.reset(true)}/></div>
+        <IconBtn title="恢复全局视野"  icon={LocateFixed} onClick={()=>engine.current.reset(true)}/></MapDock>
       <div className="legend glass">
         {trafficNames.map((l,i)=><span key={l}><i style={{background:trafficColors[i]}}/>{l}</span>)}<em/>
         <span><u/>巡查航线</span><span><u/>配送航线</span>
@@ -265,8 +225,8 @@ function Details({open,close,s,p,engine}){
         {s.phase!=='ready'&&s.phase!=='end'&&(idx===0||d?.mode!=='aboard')&&<div>回收目标<b>{s.trip?idx===0?'沿规划路线行驶':d.stop?.name||'随车移动 · T-01':idx===0?(s.service?'竹岐服务区':'沿 G70 行驶'):d.toService?'竹岐服务区':d.mode==='return'||d.mode==='land'?'随车移动 · T-01':'返航时评估'}</b></div>}
         {d?.mode==='return'&&<div>{d.toService?'距服务区':'距货车'}<b>{rangeToRecovery(s,d)}</b></div>}
         {d?.mode==='return'&&d.meetTime!=null&&<div>预计追上货车<b>{stamp(Math.max(0,d.meetTime-s.time))} 后</b></div>}
-        <div>模拟地速<b>{idx?d.speed.toFixed(1)+' m/s':Math.round(s.truckSpeed)+' km/h'}</b></div>
-        {d&&<div>累计航程<b>{(d.travel/1000).toFixed(2)} km</b></div>}
+      <div>模拟地速<b>{idx?<><Count live value={Number(d.speed.toFixed(1))} decimals={1}/> m/s</>:<><Count live value={Math.round(s.truckSpeed)}/> km/h</>}</b></div>
+      {d&&<div>累计航程<b><Count live value={Number((d.travel/1000).toFixed(2))} decimals={2}/> km</b></div>}
         <div>当前位置<b>{s.lane&&(!idx||d?.mode==='aboard'||d?.mode==='land')||d?.mode==='standby'?'竹岐服务区（示意）':lat.toFixed(4)+'° N · '+lng.toFixed(4)+'° E'}</b></div>
         <Button type="primary" block icon={<LocateFixed size={16}/>} onClick={()=>{engine.current.locate(pt,true);close()}}>在地图上定位</Button>
       </div>}
@@ -290,15 +250,6 @@ function Details({open,close,s,p,engine}){
   </>
 }
 
-// Position the light reflection on the active pane without rerendering the map.
-function reflectLight(e){
-  if(e.pointerType==='touch')return
-  const pane=e.target.closest('.nav,.playbar,.map-top .glass,aside .magic.panel,.legend,.zoom,.event')
-  if(!pane)return
-  const bounds=pane.getBoundingClientRect()
-  pane.style.setProperty('--glint-x',(e.clientX-bounds.left)+'px')
-  pane.style.setProperty('--glint-y',(e.clientY-bounds.top)+'px')
-}
 function Platform(){
   const live=useRef({s:blank(),p:{...defaults},tab:'main',layers:{traffic:true,wind:true,flights:true,labels:true,street:false}})
   const [s,setS]=useState(()=>{
@@ -349,7 +300,7 @@ function Platform(){
       const {s,p}=live.current
       let left=Math.min((now-prev)/1000,.12)*p.speed
       prev=now
-      if(s.running){
+      if(s.running&&!settingsVisible){
         while(left>0){const dt=Math.min(left,.025);if(s.trip)driveTrip(s,dt,p);else tick(s,dt,p);left-=dt}
         if(!s.running||now-last>105){last=now;refresh()}
       }
@@ -396,11 +347,11 @@ function Platform(){
       if(live.current.tab!=='main')change('main')
     }
   },[s.phase])
-  const light=!!s.trip&&!s.trip.g.g70&&source==='腾讯地图'
+  const light=!!s.trip&&!s.trip.g.g70&&source===mapName+'地图'
   return <div onPointerMove={light&&!reduced?reflectLight:undefined} className={'shell'+(s.trip?' trip-map'+(light?' tencent':''):layers.street?' street':'')}>
     <Symbols/>
     <Toaster theme={light?'light':'dark'} position="top-center" offset={74} duration={2100} visibleToasts={2} toastOptions={{className:'air-toast'}}/>
-    <Header {...{tab,open,change}}/>
+    <Header {...{tab,open,change,tabs}}/>
     <main>
       <div className={"world layer-"+tab}>
         <div key={s.trip?'geo':'local'} className={s.trip?'geo':'leaf'} ref={el} aria-label={s.trip?'路线地图':'福州市闽江沿线交互地图'}/>
@@ -417,7 +368,7 @@ function Platform(){
         <Params {...{s,p,tab,update,reset}}/>
         <div className="module" role="tabpanel" id="module" aria-labelledby={'tab-'+tab}>
           <AnimatePresence mode="wait" initial={false}>
-            <motion.div key={tab} className="module-body" initial={{opacity:0,x:10}} animate={{opacity:1,x:0}} exit={{opacity:0,x:-8}} transition={{duration:.15}}>
+            <motion.div key={tab} className="module-body" initial={{opacity:0,x:10}} animate={{opacity:1,x:0}} exit={{opacity:0,x:-8}} transition={pop}>
               {tab==='main'?<Fleet {...{s,open,order,setOrder}}/>:tab==='traffic'?<RoadPanel {...{s,p,update}}/>:<WindPanel {...{s,p,update}}/>}
             </motion.div>
           </AnimatePresence>
@@ -428,4 +379,17 @@ function Platform(){
     </main>
   </div>
 }
-createRoot(document.getElementById('root')).render(<MotionConfig reducedMotion="user"><Platform/></MotionConfig>)
+function App(){
+  const [hash,setHash]=useState(location.hash)
+  useEffect(()=>{
+    const sync=()=>setHash(location.hash)
+    addEventListener('hashchange',sync)
+    return ()=>removeEventListener('hashchange',sync)
+  },[])
+  return ['#route','#local'].includes(hash)?<Platform key={hash}/>:<City/>
+}
+function Shell(){
+  const look=useLook()
+  return <MotionConfig reducedMotion={look.reduce?'always':'user'}><App/></MotionConfig>
+}
+prepareMaps().then(()=>createRoot(document.getElementById('root')).render(<Shell/>))

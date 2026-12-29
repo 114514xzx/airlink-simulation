@@ -1,23 +1,67 @@
 import React,{useEffect,useId,useLayoutEffect,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
-import {AnimatePresence,motion,useReducedMotion} from 'motion/react'
+import {AnimatePresence,motion,useMotionValue,useSpring,useTransform,useReducedMotion} from 'motion/react'
 import {RippleButton} from './magicui/ripple-button'
 import {MagicCard} from './magicui/magic-card'
 import {BlurFade} from './magicui/blur-fade'
-import {NumberTicker} from './magicui/number-ticker'
+import NumberFlow,{continuous,useCanAnimate} from '@number-flow/react'
+import {useLook} from './uiPreferences'
 import {Check,ChevronDown,LoaderCircle,X} from './icons'
 
 export {BlurFade}
-export const pop={type:'spring',stiffness:430,damping:32,mass:.82}
-export function Count({value,decimals=0}){
-  const initial=useRef(value)
+export const pop={type:'spring',stiffness:510,damping:20,mass:.82}
+export const bounce={type:'spring',stiffness:460,damping:15,mass:.76}
+// Vertical Motion dock. Measure against the resting hit areas so that a
+// magnified icon cannot push adjacent buttons away from the pointer.
+function DockItem({pointer,index,children}){
   const reduced=useReducedMotion()
-  return reduced?value.toLocaleString('en-US',{minimumFractionDigits:decimals}):
-    <NumberTicker value={value} decimalPlaces={decimals} startValue={initial.current}/>
+  const distance=useTransform(pointer,y=>Math.abs(y-index-.5))
+  const zoom=useTransform(distance,[0,.5,1.5],[1.23,1.12,1])
+  const scale=useSpring(zoom,bounce)
+  const lift=useTransform(scale,[1,1.23],[0,-5])
+  return <motion.div className="dock-item" style={reduced?undefined:{scale,x:lift}}>{children}</motion.div>
 }
-export function Panel({children,className}){
-  return <MagicCard className={'panel magic '+className} gradientColor="#5bf3db" gradientFrom="#7affec55"
-    gradientTo="#1e9eb831" gradientSize={260} gradientOpacity={.12}>{children}</MagicCard>
+export function MapDock({children}){
+  const pointer=useMotionValue(-3)
+  const buttons=React.Children.toArray(children)
+  return <div className="zoom glass" onPointerMove={event=>{
+    const rect=event.currentTarget.getBoundingClientRect()
+    pointer.set((event.clientY-rect.top)*buttons.length/rect.height)
+  }} onPointerLeave={()=>pointer.set(-3)}>
+    {buttons.map((item,index)=><DockItem pointer={pointer} key={item.key} index={index}>{item}</DockItem>)}
+  </div>
+}
+// A short overshoot on the digit rolls, less travel on the width change.
+// Telemetry can update every 100 ms, so let it settle much faster.
+const roll={duration:540,easing:'linear(0,.131,.388,.641,.835,.958,1.021,1.044,1.044,1.034,1.022,1.011,1.004,1,.998,.998,.998,1)'}
+const resize={duration:400,easing:'cubic-bezier(.2,1.16,.35,1)'}
+const liveRoll={duration:165,easing:'cubic-bezier(.2,.88,.32,1)'}
+const fade={duration:150,easing:'ease-out'}
+const wheels=[continuous]
+const sexagesimal={1:{max:5}}
+export const Count=React.memo(function Count({value,decimals=0,live=false,clock=false}){
+  const {reduce}=useLook()
+  const supported=useCanAnimate()
+  const format=React.useMemo(()=>({
+    minimumIntegerDigits:clock?2:1,minimumFractionDigits:decimals,maximumFractionDigits:decimals
+  }),[clock,decimals])
+  const formatter=React.useMemo(()=>new Intl.NumberFormat('en-US',format),[format])
+  const label=formatter.format(value)
+  if(reduce||!supported)return label
+  // Preserve a single, immediately readable value for screen readers, copy
+  // and text search. The rotating wheels live in a separate shadow tree.
+  return <><data className="count-label" value={value}>{label}</data>
+    <NumberFlow aria-hidden="true" value={value} locales="en-US" format={format}
+      plugins={clock||live?undefined:wheels} digits={clock?sexagesimal:undefined} trend={clock?1:undefined}
+      isolate transformTiming={live?liveRoll:resize} spinTiming={live?liveRoll:roll} opacityTiming={fade}/>
+  </>
+})
+export function Panel({children,className,orb=false,steady=false}){
+  const light=orb?{mode:'orb',glowSize:220,glowFrom:'#38e6cd',glowTo:'#639ffa',glowBlur:35,glowOpacity:.19}:
+    {gradientColor:'#5bf3db',gradientOpacity:.12}
+  return <MagicCard className={'panel magic '+className} {...light} gradientFrom="#7affec55"
+    initial={steady?false:{scale:.92,y:14,opacity:0}} animate={{scale:1,y:0,opacity:1}} transition={{...pop,delay:orb?0:.055}}
+    gradientTo="#1e9eb831" gradientSize={260}>{children}</MagicCard>
 }
 const Ripple=motion.create(RippleButton)
 export function Button({type,size,icon,loading,block,disabled,className='',children,ref,...props}){
@@ -25,8 +69,8 @@ export function Button({type,size,icon,loading,block,disabled,className='',child
   const Element=pin?motion.button:Ripple
   return <Element ref={ref} type="button" disabled={disabled||loading}
     className={['control',!pin&&'ripple',!children&&icon&&'icon-only',type,size,block&&'block',className].filter(Boolean).join(' ')}
-    whileHover={disabled?undefined:{scale:pin?1.055:1.026}} whileTap={{scale:pin?.94:.955}}
-    transition={pop} {...(!pin?{rippleColor:'#8bffe599',duration:'450ms'}:{})} {...props}>
+    whileHover={disabled?undefined:{scale:pin?1.09:children?1.045:1.13,y:-1}} whileTap={{scale:children ? .91 : .80,y:1}}
+    transition={bounce} {...(!pin?{rippleColor:'#8bffe599',duration:'450ms'}:{})} {...props}>
     {loading?<LoaderCircle size={16} className="spinner"/>:icon}{children}
   </Element>
 }
@@ -36,7 +80,8 @@ function anchorBox(node,width,height,align){
   const r=node.getBoundingClientRect()
   const above=r.bottom+height+16>innerHeight&&r.top>height+16
   const left=align==='end'?r.right-width:align==='center'?r.left+(r.width-width)/2:r.left
-  return {position:'fixed',top:above?r.top-height-8:r.bottom+8,left:Math.max(8,Math.min(innerWidth-width-8,left)),width,transformOrigin:above?'bottom':'top'}
+  const top=above?r.top-height-8:Math.min(r.bottom+8,innerHeight-height-8)
+  return {position:'fixed',top:Math.max(8,top),left:Math.max(8,Math.min(innerWidth-width-8,left)),width,transformOrigin:above?'bottom':'top'}
 }
 export function Tooltip({children,title}){
   const timer=useRef(),[box,setBox]=useState(null),id=useId()
@@ -49,7 +94,7 @@ export function Tooltip({children,title}){
   useEffect(()=>()=>clearTimeout(timer.current),[])
   return <>{React.cloneElement(children,{"aria-describedby":box?id:undefined,onPointerEnter:show,onPointerLeave:hide,onPointerDown:hide,onFocus:e=>{if(e.currentTarget.matches(":focus-visible"))show(e)},onBlur:hide,onKeyDown:hide})}
     {createPortal(<AnimatePresence>{box&&<motion.div id={id} role="tooltip" className="hint-pop" style={box}
-      initial={{opacity:0,y:3}} animate={{opacity:1,y:0}} exit={{opacity:0}} transition={{duration:.14}}>{title}</motion.div>}</AnimatePresence>,document.body)}
+      initial={{opacity:0,y:6,scale:.85}} animate={{opacity:1,y:0,scale:1}} exit={{opacity:0}} transition={pop}>{title}</motion.div>}</AnimatePresence>,document.body)}
   </>
 }
 export function Popover({children,content,align='start',width=230,menu=false}){
@@ -85,18 +130,18 @@ export function Popover({children,content,align='start',width=230,menu=false}){
   return <>{React.cloneElement(children,{ref:trigger,'aria-haspopup':menu?'menu':'dialog','aria-expanded':visible,'aria-controls':visible?id:undefined,
     onClick:()=>set(v=>!v),onKeyDown:e=>{if(e.key==='ArrowDown'){e.preventDefault();set(true)}}})}
     {createPortal(<AnimatePresence>{visible&&<motion.div ref={body} id={id} className="floating" role={menu?'menu':'dialog'} aria-label={children.props['aria-label']||'地图位置'}
-      style={pos||{position:'fixed',width,visibility:'hidden'}} initial={{opacity:0,scale:.945,y:-4}} animate={{opacity:1,scale:1,y:0}}
-      exit={{opacity:0,scale:.96,y:-3,pointerEvents:'none'}} transition={{duration:.16,ease:'easeOut'}}>
+      style={pos||{position:'fixed',width,visibility:'hidden'}} initial={{opacity:0,scale:.8,y:-9}} animate={{opacity:1,scale:1,y:0}}
+      exit={{opacity:0,scale:.91,y:-4,pointerEvents:'none',transition:{duration:.12}}} transition={pop}>
       {typeof content==='function'?content(()=>hide(true)):content}
-    </motion.div>}</AnimatePresence>,document.body)}
+    </motion.div>}</AnimatePresence>,trigger.current?.closest('dialog')||document.body)}
   </>
 }
 export function Dropdown({children,items,value,onChange,width=175,align}){
   return <Popover width={width} align={align} menu content={close=>items.map((item,i)=>
     <motion.button type="button" className="option" key={item.value}
       role={value===undefined?'menuitem':'menuitemradio'} aria-checked={value===undefined?undefined:item.value===value}
-      initial={{opacity:0,x:-3}} animate={{opacity:1,x:0}} transition={{duration:.12,delay:i*.014}}
-      whileTap={{scale:.955}} onClick={()=>{onChange(item.value);close()}}>
+      initial={{opacity:0,x:-10}} animate={{opacity:1,x:0}} transition={{...pop,delay:Math.min(i,6)*.025}}
+      whileHover={{x:2}} whileTap={{scale:.9}} onClick={()=>{onChange(item.value);close()}}>
       {item.label}{value===item.value&&<Check size={15}/>}
     </motion.button>
   )}>{children}</Popover>
@@ -114,16 +159,20 @@ export function Segmented({options,value,onChange,className='',...props}){
     const n=entries.length,i=entries.findIndex(o=>o.value===value)
     const j=({Home:0,End:n-1,ArrowRight:(i+1)%n,ArrowLeft:(i+n-1)%n})[e.key]
     if(j===undefined)return
-    e.preventDefault();e.currentTarget.children[j].focus();onChange(entries[j].value)
+    e.preventDefault();e.currentTarget.querySelectorAll("button")[j].focus({preventScroll:true});onChange(entries[j].value)
   }
   return <div role={nav?'tablist':'radiogroup'} className={nav?'nav':'segments '+className} aria-label={props['aria-label']} onKeyDown={keys}>
+    {nav&&<motion.span className="nav-selection" aria-hidden="true" initial={false}
+      style={{width:'calc((100% - 8px) / '+entries.length+')'}}
+      animate={{x:entries.findIndex(o=>o.value===value)*100+'%'}}
+      transition={{type:'spring',stiffness:495,damping:25,mass:.78}}/>}
     {entries.map(o=>{
       const checked=o.value===value
       return <motion.button key={o.value} type="button" data-id={o.value} className={nav?'nav-option':'segment'}
         role={nav?'tab':'radio'} aria-selected={nav?checked:undefined} aria-checked={nav?undefined:checked}
         id={nav?'tab-'+o.value:undefined} aria-controls={nav?'module':undefined} tabIndex={checked?0:-1}
-        onClick={()=>onChange(o.value)} whileTap={{scale:.965}} whileHover={{y:-.5}} transition={pop}>
-        {checked&&<motion.span layoutId={id} className={nav?'nav-selection':'segment-active'} transition={{duration:.2,ease:'easeInOut'}}/>}
+        onClick={()=>onChange(o.value)} whileTap={{scale:.88}} whileHover={{y:-1,scale:1.035}} transition={bounce}>
+        {checked&&!nav&&<motion.span layoutId={id} className="segment-active" transition={{type:'spring',stiffness:480,damping:25,mass:.78}}/>}
         <span className="segment-text">{o.label}</span>
       </motion.button>
     })}
@@ -132,7 +181,7 @@ export function Segmented({options,value,onChange,className='',...props}){
 export function Switch({checked,onChange,disabled,...props}){
   return <motion.button type="button" role="switch" className="toggle" aria-checked={checked} disabled={disabled}
     {...props} onClick={()=>onChange(!checked)} whileTap={{scale:.92}} whileHover={{scale:1.05}}>
-    <motion.span animate={{x:checked?21:0}} transition={pop}/>
+    <motion.span animate={{x:checked?21:0}} whileTap={{scaleX:1.35,scaleY:.83}} transition={bounce}/>
   </motion.button>
 }
 export function Slider({min,max,step,value,onChange,title,unit}){
@@ -141,10 +190,10 @@ export function Slider({min,max,step,value,onChange,title,unit}){
   const left='calc('+fraction*100+'% + '+(7-fraction*14)+'px)'
   return <div className="slide" onPointerEnter={()=>set(true)} onPointerLeave={()=>set(false)}>
     <div className="rail"><motion.div animate={{width:fraction*100+'%'}} transition={{duration:.09}}/></div>
-    <motion.div className="thumb" animate={{left,scale:show?1.18:1}} transition={{left:{duration:show?.035:.18},scale:pop}}/>
+    <motion.div className="thumb" animate={{left,scale:show?1.4:1}} transition={{left:show?{duration:.035}:pop,scale:bounce}}/>
     <motion.input aria-label={title} aria-valuenow={value} aria-valuetext={value+' '+unit} type="range" min={min} max={max} step={step}
       value={value} onChange={e=>onChange(e.target.valueAsNumber)} onFocus={()=>set(true)} onBlur={()=>set(false)} onPointerDown={()=>set(true)} onPointerUp={()=>set(false)} onKeyDown={()=>set(true)}/>
-    <AnimatePresence>{show&&<motion.div className="slide-tip" style={{left:"clamp(32px,"+left+",100% - 32px)"}} initial={{opacity:0,y:5}} animate={{opacity:1,y:0}} exit={{opacity:0,y:5}}>{value} {unit}</motion.div>}</AnimatePresence>
+    <AnimatePresence>{show&&<motion.div className="slide-tip" style={{'--tip-position':left}} initial={{opacity:0,y:9,scale:.6}} animate={{opacity:1,y:0,scale:1}} transition={bounce} exit={{opacity:0,y:5,transition:{duration:.1}}}>{value} {unit}</motion.div>}</AnimatePresence>
   </div>
 }
 

@@ -4,7 +4,7 @@ import {Route,MapPin,Plus,X,Check} from './icons'
 import {motion} from 'motion/react'
 import {toast} from 'sonner'
 import {demo,plan,originalPlan,km,geometry,candidates,along,section,localPlaces,toWgs,osmGeometry} from './trip'
-import {api,online} from './routeMap'
+import {api,online,mapName} from './mapSources'
 import './route.css'
 
 const roles=['起点','终点','配送点','拥堵区间']
@@ -113,7 +113,8 @@ export default function RouteEditor({s,p,live,engine,apply,close,source}){
     <div className="title"><h2><Route/>路线规划</h2><b>{km(g.length)}</b>
       <Button aria-label="关闭路线规划" icon={<X size={17}/>} onClick={close}/></div>
     <div className="planner-scroll">
-      <small>{s.trip?source:'闽江沿线地形'} · {g.g70?'G70 福银高速':g.osm?'OSRM':g===demo||g.local?'福厦走廊示例':'腾讯驾车路线'}</small>
+      <small>{s.trip?source:'闽江沿线地形'} · {g.g70?'G70 福银高速':g.osm?'OSRM':g===demo||g.local?'福厦走廊示例':mapName+'驾车路线'}</small>
+      {edit&&<Button icon={<Route size={16}/>} onClick={()=>location.hash='city'}>同城配送</Button>}
       {edit&&<Segmented aria-label="预设路线" options={['闽江沿线','福州 → 厦门']} value={g.g70?0:g===demo?1:-1} onChange={i=>setRoute(i?plan():null)}/>}
       {!edit&&!busy&&<small>回到起点后可修改路线。查看停靠点不会重置任务。</small>}
       <div className="endpoints">{ends.map((q,i)=><Button key={i} disabled={!edit} aria-pressed={mode===i} onClick={()=>choose(mode===i?null:i)}><i/>{roles[i]}<strong>{q.name}</strong><MapPin size={16}/></Button>)}</div>
@@ -124,7 +125,7 @@ export default function RouteEditor({s,p,live,engine,apply,close,source}){
         {results.map((q,i)=><Button key={i} disabled={!edit} onClick={()=>pick(q)}><strong>{q.name}<small>{q.address}</small></strong></Button>)}
       </motion.div>}
       {(dirty||online)&&<div className="line actions">
-        <Button className="online-drive" disabled={!edit} onClick={()=>planRoute()}>{dirty?'确认起终点':online?'腾讯驾车规划':'规划'}</Button>
+        <Button className="online-drive" disabled={!edit} onClick={()=>planRoute()}>{dirty?'确认起终点':online?mapName+'驾车规划':'规划'}</Button>
         {online&&<Button disabled={!edit} onClick={()=>ask(true)}>备用路线</Button>}
         {dirty&&<Button disabled={!edit} onClick={()=>{setEnds(trip.ends);setDirty(false);setStatus('');choose()}}>撤销</Button>}
       </div>}
@@ -139,11 +140,11 @@ export default function RouteEditor({s,p,live,engine,apply,close,source}){
       {!g.stops.length&&<small>未检索到候选点，追不上时在终点会合。</small>}
       {trip.paging&&<Button disabled={!edit||dirty} onClick={more}>继续查询下一页</Button>}
       {online?<><Button onClick={()=>run('读取本机计数',async()=>showUsage(await api('usage')))}>查看本机请求次数</Button>
-        {usage&&<small>本次服务启动以来 · 搜索 {usage.search}　驾车 {usage.drive}　停靠点 {usage.stops}　复用 {usage.hits}　拦截 {usage.prevented}。不含底图。</small>}</>:<small>双击「启动腾讯地图.cmd」可用腾讯底图与在线规划。</small>}
+        {usage&&<small>本次服务启动以来 · 搜索 {usage.search}　驾车 {usage.drive}　停靠点 {usage.stops}　复用 {usage.hits}　拦截 {usage.prevented}。不含底图。</small>}</>:<small>双击「启动地图服务.cmd」可用在线底图与驾车规划。</small>}
     </div>
     <Button type="primary" block disabled={dirty||!!busy} icon={<Check size={16}/>} onClick={close}>完成</Button>
     <Dialog title="使用备用路线" open={consent} close={()=>ask(false)}>
-      <div className="conditions"><p>仅用于非商业演示</p><span>本次将起终点坐标交给 OSRM，路线范围交给 Overpass 检索停靠点。请仅使用公开地点。腾讯底图和搜索保持不变。</span>
+      <div className="conditions"><p>仅用于非商业演示</p><span>本次将起终点坐标交给 OSRM，路线范围交给 Overpass 检索停靠点。请仅使用公开地点。{mapName}底图和搜索保持不变。</span>
         <Button type="primary" onClick={()=>{ask(false);planRoute(true)}}>仅本次使用</Button></div>
     </Dialog>
   </Panel>

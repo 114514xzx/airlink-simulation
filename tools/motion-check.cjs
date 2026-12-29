@@ -14,7 +14,7 @@ const assert=require('node:assert/strict')
    const click=selector=>one(selector).click()
    const wait=selector=>one(selector).waitFor()
    const shot=async name=>{await p.waitForTimeout(410);await p.screenshot({path:'qa/'+name+'.png'})}
-   await p.goto(pathToFileURL(resolve('index.html')).href)
+   await p.goto(pathToFileURL(resolve('index.html')).href+'#local')
    await wait('.grip')
    await p.waitForTimeout(650)
    for(const height of [720,768]){

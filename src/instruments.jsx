@@ -14,7 +14,7 @@ function FleetRow({id,index,children}){
   const reduced=useReducedMotion()
   return <div ref={setNodeRef} className={'fleet-row'+(isDragging?' lifting':'')}
     style={{transform:CSS.Translate.toString(transform),transition:reduced?'none':transition}}>
-    <motion.div className="row-body" initial={reduced?false:{y:7,opacity:0}} animate={{y:0,opacity:1}} transition={{duration:.24,delay:index*.04}}>
+    <motion.div className="row-body" initial={reduced?false:{y:13,scale:.94,opacity:0}} animate={{y:0,scale:1,opacity:1}} transition={{...pop,delay:index*.045}}>
       <motion.button ref={setActivatorNodeRef} type="button" className="grip" {...attributes} {...listeners}
         whileTap={{scale:1.16}} aria-label={'调整 '+id+' 显示顺序'} title="拖动调整显示顺序"><GripVertical size={15}/></motion.button>
       {children}
@@ -38,12 +38,12 @@ export function FleetOrder({order,setOrder,children}){
 }
 
 const curve=Array.from({length:45},(_,i)=>({flow:200+i*50,speed:speedFor(200+i*50)}))
-export function SpeedCurve({flow,color,onChange}){
+export function SpeedCurve({flow,color,onChange,series=curve,speed=speedFor(flow)}){
   const reduced=useReducedMotion()
   return <div className="curve" role="group" aria-label="模拟车流与车速曲线，点击曲线调整流量">
     <ResponsiveContainer width="100%" height="100%" minWidth={1}>
-      <AreaChart data={curve} margin={{top:5,right:6,left:6,bottom:3}}
-        onClick={e=>{if(e?.activeIndex!=null&&curve[e.activeIndex])onChange(curve[e.activeIndex].flow)}}>
+      <AreaChart data={series} margin={{top:5,right:6,left:6,bottom:3}}
+        onClick={e=>{if(e?.activeIndex!=null&&series[e.activeIndex])onChange(series[e.activeIndex].flow)}}>
         <defs><linearGradient id="flow-wash" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#39e2ca" stopOpacity=".38"/><stop offset="100%" stopColor="#39e2ca" stopOpacity=".02"/></linearGradient></defs>
         <XAxis hide dataKey="flow" type="number" domain={[200,2400]}/>
         <YAxis hide domain={[0,90]}/>
@@ -55,7 +55,7 @@ export function SpeedCurve({flow,color,onChange}){
       </AreaChart>
     </ResponsiveContainer>
     <motion.i aria-hidden="true" animate={{left:'calc(6px + (100% - 12px) * '+((flow-200)/2200)+')',
-      top:'calc(5px + (100% - 8px) * '+(1-speedFor(flow)/90)+')',backgroundColor:color}} transition={{duration:.16}}/>
+      top:'calc(5px + (100% - 8px) * '+(1-speed/90)+')',backgroundColor:color}} transition={pop}/>
   </div>
 }
 

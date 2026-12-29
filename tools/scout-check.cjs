@@ -12,7 +12,7 @@ const assert=require('node:assert/strict')
  p.setDefaultTimeout(25000)
  const shot=async name=>{await p.waitForTimeout(440);await p.screenshot({path:'qa/'+name+'.png'})}
  const click=async sel=>p.locator(sel).first().click({timeout:3000})
- await p.goto(pathToFileURL(path.resolve(process.argv[2]||'index.html')).href)
+ await p.goto(pathToFileURL(path.resolve(process.argv[2]||'index.html')).href+'#local')
  await shot('glass')
  await click('.timing button')
  await p.getByText('4×',{exact:true}).click()

@@ -7,7 +7,7 @@ const path=require('node:path'),assert=require('node:assert/strict')
  const page=await b.newPage({offline:true,viewport:{width:1366,height:768}})
  const errors=[]
  page.on('pageerror',e=>{errors.push(e.message);console.log(e.message.slice(0,170))})
- await page.goto(pathToFileURL(path.resolve('index.html')).href)
+ await page.goto(pathToFileURL(path.resolve('index.html')).href+'#local')
  const click=selector=>page.locator(selector).first().click({timeout:4500})
  const wait=selector=>page.locator(selector).first().waitFor({timeout:14000})
  await click('.timing .control')

@@ -15,7 +15,7 @@ const assert=require('node:assert/strict')
         await page.route('https://tiles.openfreemap.org/planet',route=>route.fulfill({json:{tiles:['https://tiles.openfreemap.org/planet/test/{z}/{x}/{y}.pbf']}}))
         await page.route('**/*.pbf',route=>test==='403'?route.fulfill({status:403,body:'Access blocked'}):route.fulfill({contentType:'image/png',path:'assets/truck.png'}))
       }
-      await page.goto(file)
+      await page.goto(file+'#local')
       await page.locator('.layer-btn').click()
       await page.getByText('在线街道',{exact:true}).click()
       await page.mouse.click(547,415)

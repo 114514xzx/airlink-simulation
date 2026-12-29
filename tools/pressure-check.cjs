@@ -1,0 +1,111 @@
+const {chromium}=require('playwright-core')
+const assert=require('node:assert/strict')
+const {pathToFileURL}=require('node:url')
+const {resolve}=require('node:path')
+async function verify(cpu){
+  const browser=await chromium.launch({channel:'msedge',headless:true,args:cpu?['--disable-webgl']:['--enable-unsafe-swiftshader']})
+  const errors=[]
+  try{
+    const page=await browser.newPage({offline:true,viewport:{width:1280,height:720}})
+    page.setDefaultTimeout(6000)
+    page.on('pageerror',e=>{errors.push(e.message);console.log(e.stack?.slice(0,380))})
+    page.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,200))})
+    await page.goto(pathToFileURL(resolve('dist/index.html')).href)
+    const click=s=>page.locator(s).first().click()
+    const shot=async name=>{
+      await page.waitForTimeout(460)
+      await page.screenshot({path:'qa/pressure-'+(cpu?'cpu-':'')+name+'.png'})
+    }
+    const model=page.locator('dialog .pressure-model')
+    const read=()=>model.evaluate(c=>{
+      const src=document.createElement('canvas')
+      src.width=c.width;src.height=c.height
+      const ctx=src.getContext('2d')
+      ctx.drawImage(c,0,0)
+      const rgba=ctx.getImageData(0,0,c.width,c.height).data
+      const pixels=[0,0,0],red=[0,0,0],blue=[0,0,0]
+      for(let i=0;i<rgba.length;i+=4){
+        const bay=Math.floor((i/4%c.width)*3/c.width)
+        if(rgba[i+3]<60)continue
+        pixels[bay]++
+        if(rgba[i]>rgba[i+2]+50)red[bay]++
+        if(rgba[i+2]>rgba[i]+50)blue[bay]++
+      }
+      return {pixels,red,blue}
+    })
+    await click('.pressure-open')
+    await model.waitFor()
+    await shot('roof')
+    assert.equal(await model.getAttribute('data-frame'),'live')
+    const pressure=()=>page.locator('.pressure-rows strong').allTextContents()
+    const before=await pressure()
+    const wind=page.locator('input[aria-label="实时环境风速"]')
+    await wind.press('Home')
+    await page.waitForTimeout(200)
+    assert.deepEqual(await pressure(),['0.0 Pa','0.0 Pa','0.0 Pa'])
+    await wind.fill('4')
+    await page.waitForTimeout(160)
+    const wind4=await read()
+    await wind.press('End')
+    await page.waitForTimeout(200)
+    assert.notDeepEqual(await pressure(),before)
+    const wind8=await pressure(),paint=await read()
+    assert.notDeepEqual(wind4,paint)
+    await page.locator('input[aria-label="实时环境风向"]').press('Home')
+    await page.waitForTimeout(250)
+    assert.notDeepEqual(await pressure(),wind8)
+    assert.notDeepEqual(await read(),paint)
+    await shot('wind')
+    await click('[data-id=ref]')
+    await shot('compare')
+    const path=await model.getAttribute('data-renderer')
+    const original=await read()
+    console.log('renderer',path,'colors',original)
+    assert.equal(path,cpu?'software':'webgl')
+    assert.ok(original.pixels.every(n=>n>1000))
+    assert.ok(original.red.every(n=>n>50)&&original.blue.every(n=>n>50))
+    assert.equal(await model.getAttribute('data-frame'),'40')
+    assert.deepEqual(await page.locator('.pressure-rows strong').allTextContents(),['41.7 Pa','-42.9 Pa','-48.0 Pa'])
+    const wheels=page.locator('.pressure-rows strong number-flow-react')
+    if(await wheels.count()){
+      await page.waitForTimeout(250)
+      // The minus sign occupies a separate prefix outside the digit group.
+      assert.deepEqual(await wheels.evaluateAll(items=>items.map(el=>el.shadowRoot.querySelector('.number').innerText)),['41.7','42.9','48.0'])
+    }
+    assert.ok(await page.locator('.pressure-view').evaluate(n=>n.parentNode.scrollHeight<=n.parentNode.clientHeight+1),'dialog overflow')
+    await click('button:has-text("播放算例")')
+    await page.waitForFunction(()=>Number(document.querySelector('dialog .pressure-model')?.dataset.frame)>56)
+    await click('button:has-text("暂停回放")')
+    assert.notDeepEqual(original,await read())
+    await click('.pressure-view [data-id="1"]')
+    await click('[aria-label="放大机身"]')
+    const r=await model.boundingBox()
+    await page.mouse.move(r.x+r.width/2,r.y+r.height/2)
+    await page.locator('.pressure-tip').waitFor()
+    assert.match(await page.locator('.pressure-tip').innerText(),/左后.*Pa/)
+    await page.mouse.down()
+    await page.mouse.move(r.x+r.width/2+90,r.y+r.height/2-58,{steps:8});await page.mouse.up()
+    await shot('cargo')
+    const withBox=await read()
+    await click('[aria-label="显示货运层"]')
+    await page.waitForTimeout(150)
+    assert.notDeepEqual(withBox,await read())
+    await click('[aria-label="显示旋翼"]')
+    await click('[aria-label="恢复三维视角"]')
+    await page.locator('input[aria-label="XFlow 算例时间"]').press('End')
+    await shot('single')
+    assert.equal(await model.getAttribute('data-frame'),'240')
+    await click('button:has-text("上升起点")')
+    await page.locator('input[aria-label="XFlow 算例时间"]').press('ArrowRight')
+    assert.equal(await model.getAttribute('data-frame'),'41')
+    await page.keyboard.press('Escape')
+    await page.setViewportSize({width:1920,height:1080})
+    await click('.pressure-open')
+    await click('[data-id=ref]')
+    await shot('wide')
+    assert.equal(await model.getAttribute('data-frame'),'40')
+    assert.deepEqual(errors,[])
+    console.log('pressure checks passed',path)
+  }finally{await browser.close()}
+}
+verify(process.argv.includes('--software')).catch(e=>{console.error(e.message);process.exitCode=1})

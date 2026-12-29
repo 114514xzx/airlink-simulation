@@ -10,7 +10,7 @@ async function verify(browser, file) {
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text().slice(0,300)) })
   page.setDefaultTimeout(10000)
   try {
-    await page.goto(pathToFileURL(resolve(file)).href)
+    await page.goto(pathToFileURL(resolve(file)).href+'#local')
     const play = page.locator('.play')
     await play.waitFor()
     await page.reload()

@@ -14,7 +14,7 @@ const click=selector=>page.locator(selector).first().click({timeout:3000})
 const screenshot=async(name)=>{await page.waitForTimeout(420);await page.screenshot({path:'qa/'+name+'.png',fullPage:true})}
 const text=t=>page.getByText(t,{exact:true}).first().click({timeout:3000})
 const wait=selector=>page.locator(selector).first().waitFor({timeout:25000})
-await page.context().setOffline(true);await page.goto(url);await page.waitForTimeout(700)
+await page.context().setOffline(true);await page.goto(url+'#local');await page.waitForTimeout(700)
 await click('.timing .control');await text('4×')
 await click('.play');await wait('.event:has-text("从车顶起飞")')
 await page.waitForTimeout(1800);await screenshot('scan')

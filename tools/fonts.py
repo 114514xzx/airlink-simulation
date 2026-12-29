@@ -4,6 +4,7 @@ root=Path(__file__).resolve().parent.parent
 text=''.join(f.read_text(encoding='utf-8') for f in (root/'src').glob('*.js*'))
 import json
 text+=''.join(p[0] for p in json.loads((root/'assets/streets.json').read_text(encoding='utf-8'))['places'])
+text+=''.join(p[0] for p in json.loads((root/'assets/city.json').read_text(encoding='utf-8'))['labels'])
 cjk={ord(c) for c in text if ord(c)>=0x3000}
 out=root/'assets/fonts'
 out.mkdir(exist_ok=True)

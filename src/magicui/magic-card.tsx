@@ -128,8 +128,8 @@ export function MagicCard(props: MagicCardProps) {
   const mouseX = useMotionValue(-gradientSize)
   const mouseY = useMotionValue(-gradientSize)
 
-  const orbX = useSpring(mouseX, { stiffness: 250, damping: 30, mass: 0.6 })
-  const orbY = useSpring(mouseY, { stiffness: 250, damping: 30, mass: 0.6 })
+  const orbX = useSpring(mouseX, { stiffness: 340, damping: 17, mass: 0.6 })
+  const orbY = useSpring(mouseY, { stiffness: 340, damping: 17, mass: 0.6 })
   const orbVisible = useSpring(0, { stiffness: 300, damping: 35 })
 
   const borderBackground = useMotionTemplate`

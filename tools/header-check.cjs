@@ -8,7 +8,7 @@ const file=require('node:url').pathToFileURL(require('node:path').resolve('dist/
    page.on('pageerror',e=>errors.push(e.message))
    for(const [width,height] of [[894,620],[375,812],[768,720],[1366,768],[1440,900]]){
      await page.setViewportSize({width,height})
-     await page.goto(file)
+     await page.goto(file+'#local')
      await page.waitForTimeout(750)
      const state=await page.evaluate(()=>{
        const rect=s=>document.querySelector(s).getBoundingClientRect()

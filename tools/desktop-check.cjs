@@ -11,7 +11,7 @@ const assert=require('node:assert/strict')
  const click=selector=>page.locator(selector).first().click({timeout:3500})
  const wait=selector=>page.locator(selector).first().waitFor({timeout:18000})
  const shot=async name=>{await page.waitForTimeout(350);await page.screenshot({path:'qa/'+name+'.png'})}
- await page.goto(pathToFileURL(path.resolve(process.argv.slice(2).find(arg=>arg!=='--edge')||'index.html')).href)
+ await page.goto(pathToFileURL(path.resolve(process.argv.slice(2).find(arg=>arg!=='--edge')||'index.html')).href+'#local')
  await wait('.nav-selection')
  await page.waitForTimeout(510)
  const checkNav=async key=>{

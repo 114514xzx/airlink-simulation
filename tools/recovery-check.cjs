@@ -17,7 +17,7 @@ const assert=require('node:assert/strict')
      await page.waitForTimeout(480)
      await page.screenshot({path:'qa/'+name+'.png'})
    }
-   await page.goto(pathToFileURL(resolve('index.html')).href)
+   await page.goto(pathToFileURL(resolve('index.html')).href+'#local')
    await click('.timing .control')
    await page.getByText('4×',{exact:true}).click()
    await click('.play')

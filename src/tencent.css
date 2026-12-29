@@ -16,7 +16,7 @@ body:has(.shell.tencent){
 }
 .shell.tencent{
   --pane-glass:linear-gradient(128deg,#ffffffa6,#fcffff70 47%,#f5fbff80);
-  --pane-filter:blur(34px) saturate(165%) brightness(1.035);
+  --pane-filter:blur(calc(var(--glass-radius,28px) * 1.2143)) saturate(165%) brightness(1.035);
   --rim:#ffffff98;
   --free:#087c62;--slow:#985309;--jam:#c33832;--alert-ink:var(--jam);
   --idle:#586e7d;--unit-1:#9a570d;--unit-2:#007e72;--unit-3:#235fbe;
@@ -70,10 +70,10 @@ body:has(.shell.tencent){
 }
 .tencent :is(.map-top .glass,.legend,.zoom,.nav,.playbar){
   --pane-glass:linear-gradient(150deg,#ffffff8c,#ffffff4d 52%,#f6fdff73);
-  --pane-filter:blur(28px) saturate(175%) brightness(1.04);
+  --pane-filter:blur(calc(var(--glass-radius,28px) * 1)) saturate(175%) brightness(1.04);
 }
 .shell.tencent .map-top .glass{
-  --pane-filter:blur(26px) saturate(185%) brightness(1.025);
+  --pane-filter:blur(calc(var(--glass-radius,28px) * 0.9286)) saturate(185%) brightness(1.025);
   --pane-glass:linear-gradient(145deg,#ffffff8c,#d7edf749 54%,#f5ffff75);
   border-radius:13px;
 }

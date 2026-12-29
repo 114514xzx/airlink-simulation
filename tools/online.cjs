@@ -8,7 +8,7 @@ const path=require('node:path')
  page.on('pageerror',e=>console.log(e.message))
  const seen={}
  page.on('response',r=>{if(r.url().startsWith('https://tiles.'))seen[r.status()]=(seen[r.status()]||0)+1})
- await page.goto(pathToFileURL(path.resolve('dist/index.html')).toString())
+ await page.goto(pathToFileURL(path.resolve('dist/index.html')).toString()+'#local')
  await page.waitForTimeout(700)
  await page.locator('.layer-btn').click()
  await page.getByText('在线街道',{exact:true}).click()

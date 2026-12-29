@@ -8,33 +8,8 @@ import scout from '../assets/u1.png'
 import drone from '../assets/u2.png'
 import droneB from '../assets/u3.png'
 
-export const online=location.protocol==='http:'&&location.hostname==='127.0.0.1'
-const cache=new Map()
-export async function api(name,body={}){
-  const id=name+JSON.stringify(body)
-  if(cache.get(id)?.until>Date.now())return cache.get(id).result
-  const result=await fetch('/api/'+name,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json()).catch(()=>{throw Error('请双击「启动腾讯地图.cmd」开启在线服务')})
-  if(result.error)throw Error(result.error.includes('121')?'腾讯今日配额已用尽（121）':result.error)
-  if(name!=='map'&&name!=='usage')cache.set(id,{until:Date.now()+1800000,result})
-  return result
-}
-let loading
-function sdk(){
-  return loading??=loadSDK().catch(e=>{loading=null;throw e})
-}
-async function loadSDK(){
-  if(!online)return null
-  if(window.TMap?.Map)return window.TMap
-  const {key}=await api('map')
-  return new Promise((resolve,reject)=>{
-    const script=document.createElement('script')
-    const id=setTimeout(()=>reject(Error('腾讯底图加载超时')),12000)
-    script.onload=()=>{clearTimeout(id);resolve(window.TMap)}
-    script.onerror=()=>{clearTimeout(id);reject(Error('腾讯底图未能加载'))}
-    script.src='https://map.qq.com/api/gljs?v=1.exp&key='+encodeURIComponent(key)
-    document.head.appendChild(script)
-  })
-}
+import {sdk,mountBasemap,mapName} from './mapSources'
+export {api,online} from './mapSources'
 // Light basemap uses dark type on white labels. Keep all scene geometry intact.
 const mapInk={
   '#68f6da':'#007869','#b1cdff':'#275baf','#ffa171':'#a84d0e',
@@ -43,7 +18,7 @@ const mapInk={
 const ll=q=>[q.lat,q.lng]
 const icons=[truck,scout,drone,droneB].map(url=>{const img=new Image();img.src=url;return img})
 export function createMap(el,canvas,live,click,status,open){
-  let map,qq,frame,dirty=true,track=false,disposed=false,project,last,context,route,path,jam,clip
+  let map,lib,frame,dirty=true,track=false,disposed=false,project,last,context,route,path,jam,clip
   const terrain=live.current.s.trip.g.g70
   const motion=cameraMotion(matchMedia('(prefers-reduced-motion: reduce)'))
   const space=el.parentElement.querySelector('.usable')
@@ -64,7 +39,6 @@ export function createMap(el,canvas,live,click,status,open){
   el.addEventListener('dblclick',stop)
   const invalidate=()=>{dirty=true}
   const size=()=>[el.clientWidth,el.clientHeight]
-  const tp=q=>new qq.LatLng(q.lat,q.lng)
   function view(q,z,tracking=false){
     if(!map)return
     if(terrain)q=toWgs(q)
@@ -73,10 +47,7 @@ export function createMap(el,canvas,live,click,status,open){
     const targetY=tracking?space.offsetTop+space.clientHeight*.51:el.clientHeight/2
     const factor=2**z
     q=geographic({x:origin.x+(el.clientWidth/2-targetX)/factor,y:origin.y+(el.clientHeight/2-targetY)/factor})
-    if(qq){
-      if(Math.abs(map.getZoom()-z)>.008)map.setZoom(z)
-      map.setCenter(tp(q))
-    }
+    if(lib)map.setView(q,z)
     else map.setView(ll(q),z,{animate:false})
     dirty=true
   }
@@ -99,7 +70,7 @@ export function createMap(el,canvas,live,click,status,open){
     view({lat:(north+south)/2-(north-south)*4/Math.max(100,h-345),lng:(east+west)/2},Math.max(3,zoom))
   }
   function leaflet(){
-    qq=null
+    lib=null
     el.replaceChildren()
     map=L.map(el,{attributionControl:false,zoomControl:false,zoomSnap:0,zoomAnimation:false,minZoom:4,maxZoom:18})
     if(terrain)L.imageOverlay(ground,L.latLngBounds(toLL([96,384]),toLL([1152,1152]))).addTo(map)
@@ -130,25 +101,23 @@ export function createMap(el,canvas,live,click,status,open){
   }
   async function init(){
     try{
-      qq=terrain?null:await sdk()
+      lib=terrain?null:await sdk()
       if(disposed)return
-      if(qq){
-        map=new qq.Map(el,{center:tp(demo.at(0)),zoom:8,viewMode:'2D',showControl:false})
-        project=q=>map.projectToContainer(tp(q))
-        map.on('click',e=>pick(point([e.latLng.getLng(),e.latLng.getLat()])))
-        for(const ev of ['center_changed','zoom_changed','bounds_changed','tilesloaded'])map.on(ev,invalidate)
-        status('腾讯地图')
+      if(lib){
+        map=mountBasemap(lib,el,demo.at(0),8,q=>pick(point([q.lng,q.lat])),invalidate)
+        project=map.project
+        status(mapName+'地图')
       }else{leaflet();status(terrain?'闽江沿线地形 · © OpenStreetMap · USGS':'离线路网示意')}
     }catch(e){
       if(disposed)return
-      leaflet();status((e.message||'腾讯底图不可用')+' · 线路示意')
+      leaflet();status((e.message||mapName+'底图不可用')+' · 线路示意')
     }
     if(!live.current.s.trip)return
     if(track)moveCamera(performance.now(),true)
     else fit(live.current.s.trip.g)
     frame=requestAnimationFrame(draw)
   }
-  const ro=new ResizeObserver(()=>{invalidate();lastView=null;if(map&&!qq)map.invalidateSize()})
+  const ro=new ResizeObserver(()=>{invalidate();lastView=null;if(map&&!lib)map.invalidateSize()})
   ro.observe(el)
   function draw(now){
     frame=requestAnimationFrame(draw)
@@ -175,14 +144,14 @@ export function createMap(el,canvas,live,click,status,open){
       points.forEach(({x,y},i)=>i?c.lineTo(x,y):c.moveTo(x,y))
       c.strokeStyle=color;c.lineWidth=width;c.stroke();c.setLineDash([])
     }
-    if(!qq&&!terrain&&g!==demo)stroke(demo.pts.map(project),'#556a7a',3)
-    if(qq){
+    if(!lib&&!terrain&&g!==demo)stroke(demo.pts.map(project),'#556a7a',3)
+    if(lib){
       stroke(path,'#ffffffeb',8)
       stroke(path,'#008f83',4.5)
     }else{stroke(path,'#0b364e',8);stroke(path,'#30dec1',4)}
     if(layers.traffic||tab==='traffic'){
-      stroke(jam,qq?'#fff':'#542f3b',10)
-      const traffic=qq?['#008f83','#df8a0b','#e34b3e']:['#30dec1','#fabe53','#ff6857']
+      stroke(jam,lib?'#fff':'#542f3b',10)
+      const traffic=lib?['#008f83','#df8a0b','#e34b3e']:['#30dec1','#fabe53','#ff6857']
       stroke(jam,traffic[p.flow>=jamLimit?2:p.flow>=1000?1:0],6)
       stroke(jam,'#ffffffaa',2,[2,18])
     }
@@ -192,15 +161,15 @@ export function createMap(el,canvas,live,click,status,open){
       for(let i=0;i<n;i++){
         const t=now*.005*p.wind+i*31
         const x=((i*137+dx*t)%w+w)%w,y=((i*177+dy*t)%h+h)%h
-        stroke([{x,y},{x:x+dx*(6+p.wind),y:y+dy*(6+p.wind)}],qq?(tab==='wind'?'#27769374':'#447d9026'):'#a7dcfa55',1.5)
+        stroke([{x,y},{x:x+dx*(6+p.wind),y:y+dy*(6+p.wind)}],lib?(tab==='wind'?'#27769374':'#447d9026'):'#a7dcfa55',1.5)
       }
     }
     const labels=[]
     function pin(q,color,text,side=1,offset=0){
       const {x,y}=project(q)
       if(x<-20||y<-20||x>w+20||y>h+20)return
-      const ink=qq?mapInk[color]:color
-      c.beginPath();c.arc(x,y,5,0,Math.PI*2);c.fillStyle=ink;c.fill();c.lineWidth=2;c.strokeStyle=qq?'white':'#0a2639';c.stroke()
+      const ink=lib?mapInk[color]:color
+      c.beginPath();c.arc(x,y,5,0,Math.PI*2);c.fillStyle=ink;c.fill();c.lineWidth=2;c.strokeStyle=lib?'white':'#0a2639';c.stroke()
       if(!text||!layers.labels)return
       c.font='600 12px "Microsoft YaHei", sans-serif'
       const width=c.measureText(text).width+20
@@ -212,7 +181,7 @@ export function createMap(el,canvas,live,click,status,open){
       stroke([{x,y},{x:left+(side===1?0:width),y:top+13}],ink,1.5)
       c.save()
       c.beginPath();c.roundRect(left,top,width,26,9)
-      if(qq){
+      if(lib){
         c.shadowColor='#24456138';c.shadowBlur=7;c.shadowOffsetY=2
         c.fillStyle='#fffffff7';c.fill();c.shadowColor='transparent'
         c.lineWidth=1;c.strokeStyle=ink+'38';c.stroke()
@@ -248,9 +217,9 @@ export function createMap(el,canvas,live,click,status,open){
         c.font='600 12px "Microsoft YaHei", sans-serif';c.textAlign='center'
         const width=c.measureText(label).width+18
         const left=x-width/2,top=y-k*.31-32
-        c.fillStyle=qq?'#fffffff7':'#082535f5';c.shadowColor='#05203638';c.shadowBlur=7
+        c.fillStyle=lib?'#fffffff7':'#082535f5';c.shadowColor='#05203638';c.shadowBlur=7
         c.beginPath();c.roundRect(left,top,width,24,8);c.fill()
-        c.shadowBlur=0;c.fillStyle=qq?'#103649':'#e2f9ff'
+        c.shadowBlur=0;c.fillStyle=lib?'#103649':'#e2f9ff'
         c.fillText(label,x,top+16)
         if(landing){
           c.lineWidth=3;c.lineCap='round';c.strokeStyle=ink[i-1]
@@ -270,5 +239,5 @@ export function createMap(el,canvas,live,click,status,open){
   return {fit,focus,locate:q=>focus(q),reset:()=>fit(live.current.s.trip.g),
     zoom:n=>{stop();if(map)map.setZoom(map.getZoom()+n)},
     follow,invalidate,
-    destroy(){disposed=true;cancelAnimationFrame(frame);ro.disconnect();el.removeEventListener('wheel',stop);el.removeEventListener('pointerdown',down);el.removeEventListener('pointermove',move);el.removeEventListener('dblclick',stop);if(map)qq?map.destroy():map.remove()}}
+    destroy(){disposed=true;cancelAnimationFrame(frame);ro.disconnect();el.removeEventListener('wheel',stop);el.removeEventListener('pointerdown',down);el.removeEventListener('pointermove',move);el.removeEventListener('dblclick',stop);if(map)lib?map.destroy():map.remove()}}
 }
