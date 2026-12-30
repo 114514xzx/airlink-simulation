@@ -1,15 +1,17 @@
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {motion,AnimatePresence,useReducedMotion} from 'motion/react'
+import {SwappingText} from '@animate-ui/react/primitives/texts/swapping'
+import {IconAction} from './iconMotion'
 import {toast,Toaster} from 'sonner'
 import {useWeather} from './useWeather'
 import {Header,IconBtn,reflectLight} from './Header'
-import {Button,Panel,Count,Slider,Dropdown,Popover,Switch,Segmented,Dialog,Select,MapDock,pop,bounce} from './controls'
+import {Button,Panel,Count,Slider,Dropdown,Popover,Switch,Segmented,Dialog,Select,MapDock,HighlightRows,BusyText,SideGroup,pop,bounce} from './controls'
 import {LaunchPanel,PressureDialog} from './PressureView'
 import {bays} from './xflow'
 import {StationEditor,loadLayout,saveLayout,nextName} from './StationEditor'
 import {TruckGlyph,JamEditor} from './cityWidgets'
 import {SpeedCurve} from './instruments'
-import {Symbols,CloudDownload,MapPinned,Route,MapPin,Layers,Check,Package,Drone,House,Warehouse,Store,ChevronDown,ChevronRight,Radio,RotateCcw,Play,Pause,Navigation,LocateFixed,Plus,Minus,Radar,Wind,Gauge,BatteryCharging,Waypoints,CheckCircle2,Car,SlidersHorizontal,ArrowUp} from './icons'
+import {Symbols,CloudDownload,MapPinned,Route,MapPin,Layers,Check,Package,Drone,House,Warehouse,ChevronDown,ChevronRight,Radio,RotateCcw,Play,Pause,Navigation,LocateFixed,Plus,Minus,Radar,Wind,Gauge,BatteryCharging,CheckCircle2,Car,ArrowUp} from './icons'
 import {stamp,dirs,toLL} from './engine'
 import {localPoint} from './trip'
 import {settingsVisible} from './uiPreferences'
@@ -49,43 +51,42 @@ function RoadControls({p,update}){
 }
 function Summary({s,open}){
   return <Panel className="city-summary" orb>
-    <div className="title"><h2><Package/>同城配送</h2><div className="live-state"><i/><PopText>{current(s)}</PopText></div></div>
+    <div className="title"><h2><Package/>同城配送</h2><div className="live-state"><i/><SwappingText text={current(s)} stagger={.03} transition={pop}/></div></div>
     <div className="city-metrics">
       {[[s.g.length/1000,'环线里程','km'],[s.stations.filter(st=>st.landed).length,'车机交接','/ '+s.stations.length],[signed(s),'到户签收','/ '+total(s)]].map(([value,label,unit],i)=>
         <div key={label}><small>{label}</small><b><Count value={value} decimals={i?0:2}/> <em>{unit}</em></b></div>)}
     </div>
-    <motion.button className="van-summary" onClick={()=>open('truck')} whileTap={{scale:.94}} whileHover={{x:3}} transition={bounce}>
+    <IconAction><motion.button className="van-summary" onClick={()=>open('truck')} whileTap={{scale:.94}} whileHover={{x:3}} transition={bounce}>
       <motion.img whileHover={{x:4,rotate:-5}} transition={bounce} src={truck} alt="运输车"/><div><b>T-01 <span><Count live value={speed(s)}/> km/h</span></b>
       <small>车顶机位　<Count value={s.roof.filter(Boolean).length}/> / 3</small></div>
       <div className="bay">{s.roof.map((d,i)=><motion.i key={i} animate={{opacity:d?1:.3,scaleY:d?1:.55}} transition={bounce}/>)}</div>
       <ChevronRight size={16}/>
-    </motion.button>
+    </motion.button></IconAction>
   </Panel>
 }
 function StationList({s,open,locate,change}){
-  return <>
-    <div className="title"><h2><Store/>驿站接力</h2>{s.phase==='ready'?<Button size="small" className="manage-sites" onClick={()=>change('plan')} icon={<MapPin size={14}/>}>布设驿站</Button>:<small>按预计交接顺序</small>}</div>
+  return <SideGroup initial title="驿站接力" summary={<><Count value={s.stations.length}/> 站</>}
+    actions={s.phase==='ready'&&<Button size="small" className="manage-sites" onClick={()=>change('plan')}>布设驿站</Button>}>
     {s.issue&&<small role="status" className="plan-warning">{s.issue}</small>}
-    <div className="station-rows">
+    <div className="station-rows"><HighlightRows className="station-track">
       {s.stations.map((st,i)=>{
         const done=delivered(st)
         const active=!done&&(st.cargos||st.spares[0].mode!=='idle')
-        const sub=!st.landed&&st.spares[0].mode==='incoming'?'三机 · 约 '+Math.max(0,Math.ceil(st.prediction.at-s.time))+' 秒会合':
-          st.received?'三机 · 平均电量 '+Math.round(st.cargos.reduce((v,d)=>v+d.energy,0)/3)+'%':st.cargos?'三机 · 距站 '+dist(metres(st.cargos[0].xy,st.xy)):
-          s.issue?'待规划':s.phase==='ready'?'3 架待命 · 3 件':'距放飞 '+dist(Math.max(0,st.gate-s.x))
+        const sub=st.spares[0].mode==='incoming'?'约 '+Math.max(0,Math.ceil(st.prediction.at-s.time))+' 秒会合':
+          st.received?st.signed+' / '+st.homes.length+' 户签收':st.cargos?'距站 '+dist(metres(st.cargos[0].xy,st.xy)):''
         return <motion.div layout="position" key={st.id} className={'station-row'+(done?' complete':active?' active':'')} transition={pop}>
           <motion.button aria-label={'定位'+st.name+'驿站'} title="地图定位" className="station-no" onClick={()=>locate(st.xy)} whileHover={{scale:1.22,rotate:-8}} whileTap={{scale:.78}} transition={bounce}>
             <PopText>{done?'✓':String(i+1).padStart(2,'0')}</PopText>
           </motion.button>
-          <motion.button className="station-open" onClick={()=>open(st.id)} whileTap={{scale:.94}} whileHover={{x:3}} transition={bounce}>
-            <div><b>{st.name}驿站</b><small>{sub}</small></div>
-          <div className="st-state"><PopText>{status(st)}</PopText><small><Count value={st.signed}/> / {st.homes.length} 户</small></div>
+          <IconAction><motion.button className="station-open" onClick={()=>open(st.id)} whileTap={{scale:.94}} whileHover={{x:2}} transition={bounce}>
+            <div><b>{st.name}驿站</b>{active&&sub&&<small>{sub}</small>}</div>
+            {s.phase!=='ready'&&<div className="st-state">{active||done?<SwappingText text={status(st)} stagger={.026} transition={pop}/>:'距放飞 '+dist(Math.max(0,st.gate-s.x))}</div>}
             <ChevronRight size={15}/>
-          </motion.button>
+          </motion.button></IconAction>
         </motion.div>
       })}
-    </div>
-  </>
+    </HighlightRows></div>
+  </SideGroup>
 }
 function FlowPanel({s,p,update,draft,edit,busy}){
   if(s.issue)return <><h2><Route/>尚无配送环线</h2><small>请先在「驿站与路线」完成布站。{s.issue}</small></>
@@ -95,53 +96,74 @@ function FlowPanel({s,p,update,draft,edit,busy}){
   const series=Array.from({length:45},(_,i)=>({flow:200+i*50,speed:estimate(200+i*50)}))
   const forecast=s.stations.find(st=>!st.landed)
   return <>
-    <div className="title"><h2><Car/>路段模拟</h2><small>当前路段</small></div>
-    <RoadControls {...{p,update}}/>
-    <Segmented aria-label="模拟路况" value={p.flow<1000?0:p.flow<1600?1:2} options={['畅通','缓行','拥堵']} onChange={i=>update({flow:[550,1250,1950][i]})}/>
-    <JamEditor {...{s,p,update,draft,edit,busy}}/>
-    <div className="field"><span>路段目标车速</span><b><Count live value={estimate(p.flow)}/> km/h</b></div>
-    <SpeedCurve series={series} speed={estimate(p.flow)} flow={p.flow} color="#008b7e" onChange={flow=>update({flow})}/>
-    <div className="title"><h2><Radar/>交接预测</h2><small>每模拟秒更新</small></div>
-    {forecast?<div>
-      <div className="field intercept"><span>{forecast.name}驿站 · 三机接车</span><b>{forecast.spares[0].mode==='landing'?'降落中':forecast.prediction?'约 '+Math.max(0,Math.ceil(forecast.prediction.at-s.time))+' 秒后':'尚未接近'}</b></div>
-      <small>{forecast.prediction?'预测位置距车 '+dist(Math.max(0,forecast.prediction.x-s.x))+' · 飞行需 '+Math.ceil(forecast.prediction.eta)+' 秒':'进入预测范围后计算接替机起飞时间'}</small>
-    </div>:<p>全部接替机已上车</p>}
-    <small>灰色为已行驶。前方按模拟速度标色，青绿 ≥26，橙色 14 至不足 26，红色低于 14 km/h。重叠限速取较低值。</small>
+    <SideGroup title="路段模拟" initial onToggle={shown=>{if(!shown&&draft)edit(null)}}>
+      <Segmented aria-label="模拟路况" value={p.flow<1000?0:p.flow<1600?1:2} options={['畅通','缓行','拥堵']} onChange={i=>update({flow:[550,1250,1950][i]})}/>
+      <RoadControls {...{p,update}}/>
+      <JamEditor {...{s,p,update,draft,edit,busy}}/>
+    </SideGroup>
+    <SideGroup title="交接预测" initial={s.phase!=='ready'}>
+      {forecast?<div>
+        <div className="field intercept"><span>{forecast.name}驿站 · 三机接车</span><b>{forecast.spares[0].mode==='landing'?'降落中':forecast.prediction?'约 '+Math.max(0,Math.ceil(forecast.prediction.at-s.time))+' 秒后':'尚未接近'}</b></div>
+        {forecast.prediction&&<small>距交接点 {dist(Math.max(0,forecast.prediction.x-s.x))} · 飞行需 {Math.ceil(forecast.prediction.eta)} 秒</small>}
+      </div>:<p>全部接替机已上车</p>}
+    </SideGroup>
+    <SideGroup title="车速曲线" summary={<><Count live value={estimate(p.flow)}/> km/h</>}>
+      <SpeedCurve series={series} speed={estimate(p.flow)} flow={p.flow} color="#008b7e" onChange={flow=>update({flow})}/>
+      <small>畅通 ≥ 26，缓行 14 至 26，拥堵低于 14 km/h。限速重叠时取较低值。</small>
+    </SideGroup>
   </>
 }
 const sampleLayout=(p,locations)=>metres(p.center,hub.xy)<.1&&locations.length===sites.length&&locations.every((q,i)=>metres(q.xy,sites[i].xy)<.1)
 const layoutState=(p,locations,seed)=>sampleLayout(p,locations)||depotCovers(locations,p)?planCity(p,locations,seed):
   draftCity(p,locations,seed,locations.length?undefined:'请添加驿站再完成布设')
 function Planner({s,p,update,editing,setEditing,request,busy,source,usage,checkUsage,change,locations,apply,undo,locate}){
-  const locked=s.phase!=='ready'||busy
+  const locked=s.phase!=='ready'
+  const point=localPoint(s.center)
+  const [group,select]=useState(locked?'flight':'sites')
+  function section(id){
+    return {open:group===id,onToggle:shown=>{
+      if(editing!==null)setEditing(null)
+      select(shown?id:null)
+    }}
+  }
   const legs=React.useMemo(()=>locked?0:drivingLegs(locations,p).length,[locked,locations,p.center,p.range])
   const access=Math.max(metres(s.center,s.g.at(0)),metres(s.center,s.g.at(s.g.length)))
   const {getWeather,loading}=useWeather(()=>toLL(s.truck),update,8)
   const directions=dirs.map((n,i)=>({value:i*45,label:<><ArrowUp size={15} animate={{rotate:i*45+180}} transition={bounce}/>{n}风</>}))
   if(p.dir%45)directions.unshift({value:p.dir,label:dirs[Math.round(p.dir/45)%8]+'风 · '+p.dir+'°'})
+  const routeLabel=busy?'算路中':s.issue?'待布设完成':s.g.source
   return <>
-    <div className="title"><h2><Route/>驿站与路线</h2><small aria-live="polite">{busy?mapName+'算路中':s.issue?'待布设完成':s.g.source+' · '+km(s.g.length)}</small></div>
-    {locked?<small>{busy?'正在按'+mapName+'真实路网规划回场路线…':'点播放条的「回到起点」可重新布站。'}</small>:<>
-      <StationEditor {...{locations,apply,editing,setEditing,undo,locate,center:s.center,finish:request}}/>
-      {!s.g.stationary&&<Button type="primary" className="tencent-plan" block disabled={!locations.length||!online} onClick={request} icon={<Route size={16}/>}>
-        {s.g.source===mapName+'驾车'?'重新规划':'完成布设 · '+mapName+'自动算路'}{legs>1?'（'+legs+' 段）':''}
-      </Button>}
-      <small role="status" className={s.problem?'plan-warning':'plan-guide'}>{s.problem||(s.g.stationary?'全部驿站在中心射程内，货车原地放飞。':!online?'请双击「启动地图服务.cmd」使用在线算路。':
-        editing==='center'?'点击地图设置集运中心，按 Esc 取消。':
-        editing==='add'?'点击地图连续布站，完成布点后自动算路。':editing!==null?'点击地图设置新站址，按 Esc 取消。':
-        !locations.length?'设置中心，再点击地图或输入坐标新增驿站。':
-        s.g.source===mapName+'驾车'?'已覆盖全部驿站。'+(access>1?'中心出入口距选址最远 '+Math.ceil(access)+' m。':'货车将返回集运中心。'):
-        '进入射程即可放飞，货车无需到站。最多算路两轮'+(legs>1?'，首轮 '+legs+' 段。':'。'))}</small>
-      <Knob icon={Radar} title="载货放飞射程" value={p.range} {...rangeLimits} unit="m" set={range=>update({range})}/>
-    </>}
-    <div className="title"><h2><Drone/>飞行参数</h2><Button size="small" icon={<CloudDownload size={15}/>} loading={loading} onClick={getWeather}>当地风况</Button></div>
-    <Knob title="无人机空速" icon={Drone} min={14} max={23} step={1} value={p.air} unit="m/s" set={air=>update({air})}/>
-    <Knob title="环境风速" icon={Wind} min={0} max={8} step={.5} value={p.wind} unit="m/s" set={wind=>update({wind})}/>
-    <div className="field"><span>风向</span><Select aria-label="风向" className="wind-dir" value={p.dir} options={directions} onChange={dir=>update({dir})}/></div>
-    <small>{p.weather?<><a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a> · 10 米模型风 · {p.weather}</>:'模拟风场，可导入货车附近的 10 米模型风。'}</small>
-    <div className="field"><small>{source}</small>{online&&<Button size="small" onClick={checkUsage}>本机请求次数</Button>}</div>
-    {usage&&<small>驾车 {usage.drive} · 搜索 {usage.search} · 停靠 {usage.stops} · 不含底图</small>}
-    {!s.issue&&<Button block className="plan-done" onClick={()=>change('main')} icon={<Check size={16}/>}>返回仿真</Button>}
+    <div className="side-scroll" inert={busy}>
+      {!locked&&<StationEditor {...{locations,stations:s.stations,apply,editing,setEditing,undo,locate,center:s.center,finish:request}} {...section('sites')}/>}
+      {locked&&!busy&&<small>回到起点后可重新布站。</small>}
+      <SideGroup title="飞行参数" className="flight-settings" {...section('flight')}
+        summary={group!=='flight'&&<>射程 <Count value={p.range}/> m</>}
+        actions={group==='flight'&&<Button size="small" icon={<CloudDownload size={15}/>} loading={loading} onClick={getWeather}>当地风况</Button>}>
+        {!locked&&<Knob icon={Radar} title="载货放飞射程" value={p.range} {...rangeLimits} unit="m" set={range=>update({range})}/>}
+        <Knob title="无人机空速" icon={Drone} min={14} max={23} step={1} value={p.air} unit="m/s" set={air=>update({air})}/>
+        <Knob title="环境风速" icon={Wind} min={0} max={8} step={.5} value={p.wind} unit="m/s" set={wind=>update({wind})}/>
+        <div className="field"><span>风向</span><Select aria-label="风向" className="wind-dir" value={p.dir} options={directions} onChange={dir=>update({dir})}/></div>
+        {p.weather&&<small><a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a> · 10 米模型风 · {p.weather}</small>}
+      </SideGroup>
+      <SideGroup title="路线信息" className="plan-info" summary={<span aria-live="polite">{routeLabel}</span>} {...section('route')}>
+        <div className="field"><span>底图</span><b>{source}</b></div>
+        <div className="field"><span>集运中心</span><span>{point.lat.toFixed(5)}, {point.lng.toFixed(5)}</span></div>
+        {s.g.stationary?<p>全部驿站在射程内，货车留在中心放飞。</p>:
+          <p>{s.issue?'完成布设后按真实路网计算回场路线。':'进入射程即可放飞，货车最后返回集运中心。'}
+            {!s.issue&&access>1&&'中心出入口距选址最远 '+Math.ceil(access)+' m。'}{legs>1&&'首轮分 '+legs+' 段算路。'}</p>}
+        {online&&<Button size="small" onClick={checkUsage}>本机请求次数</Button>}
+        {usage&&<small>驾车 {usage.drive} · 搜索 {usage.search} · 停靠 {usage.stops} · 不含底图</small>}
+        {!s.issue&&online&&!locked&&!s.g.stationary&&<Button block className="plan-done" onClick={()=>change('main')} icon={<Check size={16}/>}>返回仿真</Button>}
+      </SideGroup>
+    </div>
+    <div className="plan-footer">
+      {s.problem&&!busy&&<p role="status" className="plan-warning">{s.problem}</p>}
+      {busy?<div role="status" className="planning"><BusyText>{mapName+'正在规划回场路线…'}</BusyText></div>:
+        !locked&&online&&!s.g.stationary?<Button type="primary" className="tencent-plan" block disabled={!locations.length} onClick={request} icon={<Route size={17}/>}>
+          {s.g.source===mapName+'驾车'?'重新规划':mapName+'自动算路'}
+        </Button>:s.issue?<p role="status">启动地图服务后即可算路</p>:
+          <Button type="primary" block className="plan-done" onClick={()=>change('main')} icon={<Check size={16}/>}>返回仿真</Button>}
+    </div>
   </>
 }
 function MapTools({s,following,engine,layers,setLayers,inspect,tab,editing,setEditing,locations,request}){
@@ -149,14 +171,11 @@ function MapTools({s,following,engine,layers,setLayers,inspect,tab,editing,setEd
   return <div className="map-ui">
     <div className="map-top">
       <Dropdown width={190} items={places.map((label,value)=>({label,value}))} onChange={i=>i===0?engine.current.fit():i===1?engine.current.follow(true):engine.current.locate(i===2?s.center:s.stations[i-3].xy)}>
-        <Button className="glass place" icon={<MapPin size={18}/>}>{following?<>跟随货车 · <Count live value={speed(s)}/> km/h</>:places[0]} <ChevronDown size={15}/></Button>
+        <Button className="glass place" icon={<MapPin size={18}/>}>{following?<>跟随货车<span className="follow-speed">· <Count live value={speed(s)}/> km/h</span></>:places[0]} <ChevronDown size={15}/></Button>
       </Dropdown>
       <Popover content={<div className="layers">{Object.entries(layersList).map(([k,v])=><div key={k} className="field">{v}<Switch aria-label={v} disabled={k===tab} checked={layers[k]||k===tab} onChange={on=>setLayers({...layers,[k]:on})}/></div>)}</div>}>
         <Button className="glass layer-btn" icon={<Layers size={17}/>} aria-label="地图图层">图层</Button>
       </Popover>
-      <Dropdown width={188} items={['同城配送','闽江沿线 · G70','福州 → 厦门'].map((label,value)=>({label,value}))} value={0} onChange={i=>{if(i)location.hash=i===1?'local':'route'}}>
-        <Button className="glass" icon={<Waypoints size={17}/>}>同城配送 <ChevronDown size={15}/></Button>
-      </Dropdown>
       <Button className="glass pressure-open" icon={<Wind size={17}/>} onClick={()=>inspect(-1)} aria-label="查看起飞风压">起飞风压</Button>
     </div>
     <div className="compass"><b>N</b><svg viewBox="0 0 36 48"><path d="m18 1 11 28-11-6-11 6z"/><path d="m18 47 11-18-11-6-11 6z"/></svg></div>
@@ -247,15 +266,19 @@ function Details({s,dialog,close,locate,p}){
           {st.prediction&&!st.landed&&st.spares[0].mode!=='landing'&&<div>预计会合<b>{stamp(st.prediction.at)} · 前方 {dist(Math.max(0,st.prediction.x-s.x))}</b></div>}
           <div>进站机<b>{st.cargos?ids(st.cargos):'等待三机放飞'}</b></div>
           <div><span><BatteryCharging size={17}/> 充电位</span><b>{st.cargos?.filter(d=>d.mode==='charge').length||0} / 3</b></div>
+          <SideGroup initial title="到户配送" summary={<>{st.signed} / {st.homes.length} 户</>}>
           {st.homes.map((h,i)=>{
             const d=st.cargos?.[i]
             return <div key={i}><span><House size={16}/> {i+1} 号住户 · {dist(metres(st.xy,h.xy))}</span><b className="home-record">{h.done?stamp(h.at)+' 已签收':d?.mode==='home'?'配送中':st.received?'待转发':'待到站'}
               {d&&<small>{d.id} · {phases[d.mode]} · {Math.round(d.energy)}%</small>}</b></div>
           })}
+          </SideGroup>
         </>:<><img src={truck} alt="运输货车"/><div>路线来源<b>{s.g.source} · {km(s.g.length)}</b></div>
           <div>行驶里程<b><Count live value={Number((s.x/1000).toFixed(2))} decimals={2}/> km · <Count live value={speed(s)}/> km/h</b></div>
           <div>放飞射程<b>{p.range} m</b></div>
+          <SideGroup title="车顶机位" initial>
           {s.roof.map((drone,i)=><div key={i}>{i+1} 号机位 · {bays[i].label}<b>{drone?drone.id+' · '+Math.round(drone.energy)+'%':'等待接替机'}</b></div>)}
+          </SideGroup>
         </>}
         <div>{mapName}坐标<b>{pt.lat.toFixed(5)}, {pt.lng.toFixed(5)}</b></div>
         <Button type="primary" block onClick={()=>{locate(st?.xy||s.truck);close()}} icon={<LocateFixed size={16}/>}>在地图上定位</Button>
@@ -263,15 +286,19 @@ function Details({s,dialog,close,locate,p}){
     </Dialog>
     <Dialog title="同城配送说明" open={dialog==='help'||dialog==='sources'} close={close}>
       <article>
-        <h3>设置集运中心和驿站，再生成环线</h3>
-        <p>在「驿站与路线」点「集运中心 · 选址」，再点地图。也可搜索城市和地点或输入地图坐标。「清空重布」只清空驿站。点「新增驿站」可以连续布点，点站名后可移站。浏览器会保存中心、站址和射程。</p>
-        <p>点「完成布点」或「完成布设 · {mapName}自动算路」后，系统按射程选择途经点，用{mapName}实际道路检查每站覆盖和回场。遇到绕行或漏站，最多再算一轮，选择覆盖全部驿站的较短环线。途经点较多时分段请求。全部驿站在中心射程内时原地放飞。示例布设也能离线启动。</p>
-        <p>发车后，三架车载机进入射程后各带一件货物同步飞往同一驿站。站内三架空闲机根据模拟车流、车速和风况提前飞往预判位置，每个模拟秒重新计算。机位空出并实际接近后才同步降落。</p>
+        <SideGroup title="布点与算路" initial={dialog!=='sources'}>
+        <p>在「驿站与路线」展开「站点布设」。点「集运中心」后在地图上选址，或用右侧的「···」搜索地点和输入坐标。点「新增驿站」连续布点，点站名移站。每行的「···」可编辑、定位或删除，分组标题旁的「···」可清空驿站或恢复示例。</p>
+        <p>在「飞行参数」调整射程和风况。点「完成布点」或「{mapName}自动算路」后，系统按射程选择途经点，用{mapName}实际道路检查每站覆盖和回场。遇到绕行或漏站，最多再算一轮，选择覆盖全部驿站的较短环线。途经点较多时分段请求。全部驿站在中心射程内时原地放飞。示例布设也能离线启动。</p>
+        </SideGroup>
+        <SideGroup title="交接与到户配送"><p>发车后，三架车载机进入射程后各带一件货物同步飞往同一驿站。站内三架空闲机根据模拟车流、车速和风况提前飞往预判位置，每个模拟秒重新计算。机位空出并实际接近后才同步降落。</p>
         <p>三架载货机留站补电后分别配送到三户，再返站充电。点击站名查看电量、住户和签收时间。车机交接与送货到户可以同时进行。</p>
-        <p>「交通路况」可在环线上点选两端或输入里程，按分段限速模拟拥堵。灰色为已行驶，青绿、橙、红依次表示畅通、缓行和拥堵。重新算路时清除自定义路段。</p>
+        </SideGroup>
+        <SideGroup title="路况与起飞风压"><p>「交通路况」可在环线上点选两端或输入里程，按分段限速模拟拥堵。灰色为已行驶，青绿、橙、红依次表示畅通、缓行和拥堵。重新算路时清除自定义路段。</p>
         <p>起飞时，右下角先显示三机离车受压，离开车顶后显示三个机位当前的来流估算。点「起飞风压」可实时查看、调风、对比各站离车过程或查看 XFlow 原算例。估算按相对风速和来流角变化，货舱和旋翼外观不含压力数据。</p>
-        <p>1× 时每秒推进 {cityPace.cruise} 个模拟秒，交接时降至 {cityPace.handoff} 个模拟秒，离车上升时为 {cityPace.climb} 个模拟秒。镜头跟随货车，入户配送和返站不改变视角。拖动、缩放和定位会暂停跟随，点导航箭头恢复。左上「同城配送」可切换至原高速场景。</p>
-        <p>底图使用{mapName}地图或离线街道，普通道路数据来自 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a> · OpenFreeMap · © OpenMapTiles。站址、订单、车流、飞行、充电及车顶起降均为软件模拟，仅供演示。</p>
+        </SideGroup>
+        <SideGroup title="播放速度与跟随"><p>1× 时每秒推进 {cityPace.cruise} 个模拟秒，交接时降至 {cityPace.handoff} 个模拟秒，离车上升时为 {cityPace.climb} 个模拟秒。镜头跟随货车，入户配送和返站不改变视角。拖动、缩放和定位会暂停跟随，点导航箭头恢复。</p>
+        </SideGroup>
+        <SideGroup initial={dialog==='sources'} title="地图数据来源"><p>底图使用{mapName}地图或离线街道，普通道路数据来自 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a> · OpenFreeMap · © OpenMapTiles。站址、订单、车流、飞行、充电及车顶起降均为软件模拟，仅供演示。</p></SideGroup>
       </article>
     </Dialog>
   </>
@@ -289,7 +316,7 @@ export default function City(){
   const [draft,setDraft]=useState(null)
   const [pressure,setPressure]=useState(null)
   const pane=useRef()
-  useLayoutEffect(()=>{pane.current.querySelector('.panel').scrollTop=0},[tab])
+  useLayoutEffect(()=>{pane.current.querySelector('.side-scroll').scrollTop=0},[tab])
   const el=useRef(),canvas=useRef(),engine=useRef(),refs=useRef({})
   const live=useRef({p,s,layers,tab,locations:layout.locations,history:[],onFollow})
   const m=live.current
@@ -435,7 +462,7 @@ export default function City(){
     window.addEventListener('keydown',esc)
     return ()=>{cancelAnimationFrame(frame);controller.destroy();window.removeEventListener('keydown',esc)}
   },[])
-  return <div className="shell trip-map tencent city" onPointerMove={reduced?undefined:reflectLight}>
+  return <div className="shell tencent city" onPointerMove={reduced?undefined:reflectLight}>
     <Symbols/>
     <Toaster theme="light" position="top-center" offset={75} duration={2400} visibleToasts={2} toastOptions={{className:'air-toast'}}/>
     <Header {...{tab,open,change,tabs}} subtitle="同城车机协同仿真"/>
@@ -454,14 +481,17 @@ export default function City(){
         <div ref={pane} className={'city-body '+tab}>
           <Panel steady className={tab==='main'?'station-list':tab==='traffic'?'city-flow':'city-plan'}>
             <motion.div key={tab} className="city-content" initial={reduced?false:{y:7,opacity:.68}} animate={{y:0,opacity:1}} transition={bounce}>
-              {tab==='main'?<StationList {...{s,open,locate,change}}/>:
-                tab==='traffic'?<FlowPanel {...{s,p,update,draft,edit,busy}}/>:
+              {tab==='main'?<div className="side-scroll">
+                  <StationList {...{s,open,locate,change}}/>
+                  <SideGroup className="city-knobs" title="调度参数">
+                    <RoadControls {...{p,update}}/>
+                    <Button className="reset" icon={<RotateCcw size={15}/>} onClick={()=>replay(true)}>重置调度参数</Button>
+                  </SideGroup>
+                </div>:
+                tab==='traffic'?<div className="side-scroll"><FlowPanel {...{s,p,update,draft,edit,busy}}/></div>:
                 <Planner {...{s,p,editing,setEditing,request,busy,source,usage,checkUsage,change,update,locations:m.locations,apply,undo,locate}}/>}
             </motion.div>
           </Panel>
-          {tab==='main'&&<Panel steady className="city-knobs"><div className="title"><h2><SlidersHorizontal/>调度参数</h2>
-            <Button className="reset" icon={<RotateCcw size={15}/>} onClick={()=>replay(true)}>重置</Button></div>
-            <RoadControls {...{p,update}}/></Panel>}
         </div>
       </aside>
       <PressureDialog initial={pressure} {...{s,p,update,toggle}} freeze={on=>{m.inspecting=on}} close={()=>{m.inspecting=false;setPressure(null)}}/>

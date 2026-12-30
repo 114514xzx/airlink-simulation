@@ -8,16 +8,15 @@ const assert=require('node:assert/strict')
   const browser=await chromium.launch({channel:'msedge',headless:true})
   try{
     const page=await browser.newPage({viewport:{width:1440,height:900},offline:true})
-    await page.goto(pathToFileURL(resolve('index.html')).href+'#route')
+    await page.goto(pathToFileURL(resolve('index.html')).href)
     await page.locator('.geo.leaflet-container').waitFor()
-    await page.locator('.shell').evaluate(el=>el.classList.add('tencent'))
     await page.addStyleTag({content:`
       .world{background:var(--sample)!important}
-      .world:after,.world>canvas,.geo,.map-top .glass>*,.nav>*,.playbar>*,.settings>*{visibility:hidden}
+      .world:after,.world>canvas,.geo,.map-top .glass>*,.nav>*,.playbar>*,aside .panel>*,.city-pins{visibility:hidden}
       .shell *{transition:none!important}
     `})
     await page.waitForTimeout(650)
-    assert.match(await page.locator('.flow .rail').evaluate(e=>getComputedStyle(e).backgroundImage),/gradient/)
+
     async function check(selectors){
       const samples=await page.evaluate(list=>list.map(selector=>{
         const el=document.querySelector(selector),r=el.getBoundingClientRect()
@@ -50,14 +49,14 @@ const assert=require('node:assert/strict')
         assert.ok(stripe[i].ripple<14,selector+' leaks sharp edges')
       })
     }
-    const tools=Array.from({length:4},(_,i)=>'.map-top .glass:nth-child('+(i+1)+')')
-    await check([...tools,'.nav','.playbar','.settings'])
-    await page.locator(tools[1]).hover()
-    await check([tools[1]])
-    await page.locator(tools[2]).click()
+    const tools=['.place','.layer-btn','.pressure-open','.nav','.playbar','.city-summary']
+    await check([...tools,'.station-list'])
+    await page.locator('.layer-btn').hover()
+    await check(['.layer-btn'])
+    await page.evaluate(()=>document.querySelector('#tab-plan').click())
     await page.mouse.move(800,400)
-    await page.locator('.planner').waitFor()
-    await page.addStyleTag({content:'.planner>*{visibility:hidden}'})
-    await check([tools[2],'.planner'])
+    await page.locator('.city-plan').waitFor()
+    await page.waitForTimeout(450)
+    await check(['.pressure-open','.city-plan'])
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

@@ -34,7 +34,7 @@ export function Header({tab,open,change,tabs,subtitle}){
 // Position the light reflection on the active pane without rerendering the map.
 export function reflectLight(e){
   if(e.pointerType==='touch')return
-  const pane=e.target.closest('.nav,.playbar,.map-top .glass,aside .magic.panel,.legend,.zoom,.event')
+  const pane=e.target.closest('.nav,.panel,.glass,.event')
   if(!pane)return
   const bounds=pane.getBoundingClientRect()
   pane.style.setProperty('--glint-x',(e.clientX-bounds.left)+'px')

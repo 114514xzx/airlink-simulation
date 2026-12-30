@@ -1,0 +1,41 @@
+/* Shared spacing for collapsible controls in dialogs. */
+.dialog-content .side-group{min-width:0;min-height:0}
+.dialog-content .side-group .title{height:auto;min-height:42px;gap:12px;margin:0}
+.dialog-content .side-group h2{flex:1;min-width:0}
+.dialog-content .side-toggle{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;color:inherit;font-size:17px;font-weight:680;letter-spacing:.25px;text-align:left;white-space:nowrap;border-radius:9px}
+.dialog-content .side-toggle svg{width:17px;height:17px;color:var(--muted)}
+.dialog-content .side-toggle[aria-expanded=true] svg,.side-toggle:hover{color:var(--mint)}
+.dialog-content .side-toggle small{margin-left:auto;font-size:13px;font-weight:540;letter-spacing:0;overflow:hidden;text-overflow:ellipsis;color:var(--muted)}
+.dialog-content .side-fold{margin-inline:-10px}
+.dialog-content .fold-clip{overflow:clip}
+.dialog-content .fold-content{display:flex;flex-direction:column;gap:16px;min-width:0;padding:12px 10px 10px}
+
+/* Details and reading views share a wider column and wrap long place names. */
+.shell .dialog-content:has(.vehicle-detail,.station-form){width:min(465px,94vw);padding:24px 30px 28px}
+.dialog-content>.title h2{min-width:0;overflow-wrap:anywhere}
+.shell .vehicle-detail{gap:17px;padding-top:4px;font-size:15px}
+.shell .vehicle-detail img{width:144px;max-height:102px;object-fit:contain}
+.shell .vehicle-detail :is(.fold-content>div),.shell .vehicle-detail>div{display:flex;gap:12px;justify-content:space-between;align-items:center;min-width:0}
+.shell .vehicle-detail .fold-content>div>span{display:inline-flex;align-items:center;gap:7px;color:var(--muted)}
+.shell .vehicle-detail b{text-align:right;font-weight:620;max-width:70%;overflow-wrap:anywhere}
+.shell .vehicle-detail .side-group .title{min-height:40px}
+.shell .vehicle-detail .side-group .side-toggle{font-size:15px}
+.shell .vehicle-detail .fold-content{padding-top:6px;gap:18px}
+.shell .dialog-content :is(.vehicle-detail,.station-form)>.primary{margin-top:8px;height:44px;border-radius:12px}
+.shell .dialog-content:has(article){width:min(600px,94vw);padding:26px 30px}
+.shell .dialog-content article{display:grid;gap:10px;font-size:15px}
+.shell .dialog-content article .fold-content{gap:12px;padding:4px 10px 12px 37px}
+.shell .dialog-content article p{margin:0;overflow-wrap:anywhere}
+.shell .sheet .dialog-content{width:min(435px,98vw);padding-inline:26px}
+.shell .timeline{padding:0;margin:26px auto;display:grid;gap:23px}
+.shell .timeline .log{display:grid;grid-template-columns:62px 1fr;gap:13px;line-height:1.65;font-size:14px;align-items:baseline;border:0;padding:0;overflow-wrap:anywhere}
+.shell .timeline .log:before{display:none}
+.shell .log b{margin:0;font-size:13px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
+.shell .log:first-child b{color:var(--mint)}
+@media(max-width:620px){
+ .shell .dialog-content:has(.vehicle-detail,.station-form,article){padding:18px 19px 22px}
+ .shell .vehicle-detail{font-size:14px}
+ .shell .vehicle-detail .fold-content>div{align-items:flex-start}
+ .shell .vehicle-detail .fold-content b{max-width:55%}
+ .shell .dialog-content article .fold-content{padding-left:10px}
+}

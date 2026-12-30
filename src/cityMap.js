@@ -252,6 +252,12 @@ export function cityMap(el,canvas,live,markers,status){
     markers.current.heading?.style.setProperty('transform','rotate('+rotation+'rad)')
     const truckPt=project(s.truck)
     const launch=s.launchChart&&s.stations.find(st=>st.dispatch===s.launchChart.start)
+    // Account for both the resting card and its spring overshoot. The map and
+    // the marker layer use local pixels, including when the page is scrolled.
+    const card=launch&&space.parentElement.querySelector('.launch-card')
+    const panel=card?.getBoundingClientRect(),origin=panel&&el.getBoundingClientRect()
+    const left=panel&&Math.min(card.offsetLeft,panel.left-origin.left)
+    const top=panel&&Math.min(card.offsetTop+space.offsetTop,panel.top-origin.top)
     for(const d of activeFlights(s)){
       const landing=d.mode==='landing',incoming=d.mode==='incoming',out=d.mode==='out'
       const grouped=landing||incoming||out
@@ -282,10 +288,16 @@ export function cityMap(el,canvas,live,markers,status){
         const gap=(pt.x-truckPt.x)*side
         const near=clamp(2-Math.abs(pt.y-lift-truckPt.y)/125,0,1)*clamp(1+gap/120,0,1)
         shift=side*Math.max(0,136-gap)*near*spread
-        if(s.launchChart&&pt.x+shift>space.clientWidth-496){
-          const overlap=pt.y-lift+52-(space.offsetTop+space.clientHeight-291)
-          raise=clamp(overlap,0,162)*spread
-        }
+      }
+      if(panel&&(out||incoming)){
+        // The outer two markers spread out before the formation has climbed.
+        // Lift all three badges equally; leave the real flight path untouched.
+        const margin=24*shrink+26*(.32+.68*spread)+6
+        const right=pt.x+shift+42*spread+margin
+        const bottom=pt.y-lift+23*spread+margin
+        const nearCard=clamp(1+(right-left)/40,0,1)
+        if(pt.y-lift<panel.bottom-origin.top+margin)
+          raise=Math.max(raise,Math.min(bottom-top,pt.y-lift-78)*nearCard)
       }
       const dx=grouped?([0,-42,42][d.slot]*spread+slotX+shift):0
       const dy=(grouped?slotY+(d.slot?23:-4)*spread:0)-lift-raise

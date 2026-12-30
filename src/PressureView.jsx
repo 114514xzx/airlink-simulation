@@ -1,8 +1,8 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react'
 import {motion,useReducedMotion} from 'motion/react'
 import {LineChart,Line,XAxis,YAxis,ResponsiveContainer,ReferenceLine} from 'recharts'
-import {Button,Segmented,Select,Slider,Switch,Dialog,bounce,Count} from './controls'
-import {ArrowUp,Wind,Maximize2,Pause,Play,RotateCcw,Plus,Minus} from './icons'
+import {Button,Segmented,Select,Slider,Switch,Dialog,bounce,Count,Popover} from './controls'
+import {Info,ArrowUp,Wind,Maximize2,Pause,Play,RotateCcw,Plus,Minus} from './icons'
 import {dirs,clamp} from './engine'
 import {xflow,bays,lastFrame,colorStops,colorLimit} from './xflow'
 import {resolvePressure} from './windPressure'
@@ -170,21 +170,28 @@ function Viewer({initial,s,p,freeze,toggle,update}){
     <div className="pressure-heading">
       <Segmented className="pressure-mode" aria-label="风压来源" options={modes} value={mode} onChange={switchMode}/>
       <div className="model-switches">
+        <Popover width={Math.min(342,window.innerWidth-32)} align="end" content={close=><div className="pressure-about">
+          <div className="field"><b>数据说明</b><Button size="small" onClick={close}>收起</Button></div>
+      <p className="pressure-note">{reference?'1–4 秒规定上升 4 米。按机身附近的静压插值着色。灰色附件仅作示意，地图风况不改变原算例。':
+      <>{roof?'按车速、车头朝向和环境风估算三个机位，空位显示假设放置无人机时的压差。':'离车时继承货车速度，随后按无人机地速、航向与上升高度估算。'}基于 XFlow 0°–90° 风向差值与 4 米起飞数据。比例、机位布局不同，大侧风受边界影响，结果仅供趋势参考。{Math.abs(f.yaw)>90&&<b> 尾部来流超出算例范围，采用镜像近似。</b>}</>}</p>
+        </div>}>
+          <Button className="pressure-info" aria-label="风压数据说明" icon={<Info size={16}/>}>数据说明</Button>
+        </Popover>
         <span>货运层</span><Switch aria-label="显示货运层" checked={cargo} onChange={setCargo}/>
         <span>旋翼</span><Switch aria-label="显示旋翼" checked={rotors} onChange={setRotors}/>
       </div>
     </div>
     <div className="pressure-heading">
       <Segmented aria-label="对比机位" options={options} value={slot} onChange={select}/>
-      {reference?<small>3U_TAKEOFF_4M · 40 帧/秒 · 原始工况</small>:roof?
+      {reference?<small>3U_TAKEOFF_4M · 40 帧/秒</small>:roof?
         <span className="roof-motion">车速 {(f.speed*3.6).toFixed(1)} km/h · 车头 {angle(f.bearing)} · {windLabel(f)}</span>:
         <StationChoice className="lift-stations" aria-label="起飞驿站" options={launches.map(st=>({value:st.id,label:st.name}))} value={current.id} onChange={selectLaunch}/>}
     </div>
     <div className="pressure-stage">
       <div className="field">{reference?<><span>{phase(f.t)} · 上升 {f.rise.toFixed(2)} m</span><span>纵向来流 {xflow.wind} m/s</span></>:
-        <><span>相对来流 {f.relative.toFixed(2)} m/s · {direction(f)}</span><span>动压 {value(f.pressure)} Pa{!roof?' · 上升 '+f.rise.toFixed(2)+' m':''}</span></>}</div>
+        <><span>相对来流 {f.relative.toFixed(2)} m/s · {direction(f)}{Math.abs(f.yaw)>90?' · 尾风近似':''}</span><span>动压 {value(f.pressure)} Pa{!roof?' · 上升 '+f.rise.toFixed(2)+' m':''}</span></>}</div>
       <PressureCanvas frame={reference?frame:f} {...{slot,pose,setPose,cargo,rotors}}/>
-      <div className="field stage-bottom"><small>拖动旋转 · 悬停查看局部静压</small><Scale limit={f.limit}/>
+      <div className="field stage-bottom"><small>拖动旋转 · 悬停测压</small><Scale limit={f.limit}/>
         <div className="pressure-tools">
           <Button size="small" aria-label="缩小机身" icon={<Minus size={15}/>} onClick={()=>zoom(.83)}/>
           <Button size="small" aria-label="放大机身" icon={<Plus size={15}/>} onClick={()=>zoom(1.2)}/>
@@ -202,7 +209,7 @@ function Viewer({initial,s,p,freeze,toggle,update}){
           <div><span>估算范围</span><span>{value(d.low)} 至 {value(d.high)} Pa</span></div>}
       </motion.button>
     })}</div>
-    <div className="field curve-caption"><b>{reference?'机身邻近网格静压均值':'机身节点平均压差估算'}（Pa）</b>
+    <div className="field curve-caption"><b>{reference?'平均静压':'平均压差估算'}（Pa）</b>
       <span>{reference?'第 '+(frame+1)+' / '+(lastFrame+1)+' 帧 · '+f.t.toFixed(3)+' s':roof?'最近 36 模拟秒':current.name+'站 · 离车 '+f.t.toFixed(2)+' s'}</span>
     </div>
     <Traces large {...{f,slot,history,roof}}/>
@@ -219,8 +226,7 @@ function Viewer({initial,s,p,freeze,toggle,update}){
       {history.length>1&&<Slider title="离车记录采样点" min={0} max={history.length-1} step={1} unit="点" value={cursor??history.length-1} onChange={i=>{point(i);freeze(true)}}/>}
       <span>{windLabel(f)} · 航向 {angle(f.bodyBearing)} · 地速 {f.groundSpeed.toFixed(1)} m/s</span>
     </div>}
-    <p className="pressure-note">{reference?'1–4 秒规定上升 4 米。按机身附近的静压插值着色。灰色附件仅作示意，地图风况不改变原算例。':
-      <>{roof?'按车速、车头朝向和环境风估算三个机位，空位显示假设放置无人机时的压差。':'离车时继承货车速度，随后按无人机地速、航向与上升高度估算。'}基于 XFlow 0°–90° 风向差值与 4 米起飞数据。比例、机位布局不同，大侧风受边界影响，结果仅供趋势参考。{Math.abs(f.yaw)>90&&<b> 尾部来流超出算例范围，采用镜像近似。</b>}</>}</p>
+
   </div>
 }
 

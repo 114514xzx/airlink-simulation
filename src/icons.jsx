@@ -1,14 +1,17 @@
 // SVG assets stay embedded for the offline entry. Only Motion renders icon elements.
 import React from 'react'
 import {motion} from 'motion/react'
+import {Drawing,hasIconMotion} from './iconMotion'
 import symbols from '../assets/symbols.svg?raw'
 export function Symbols(){
   return <div style={{display:'none'}} aria-hidden="true" dangerouslySetInnerHTML={{__html:symbols}}/>
 }
 function glyph(name){
-  return function Icon({size=20,className='',...props}){
-    return <motion.svg viewBox="0 0 24 24" aria-hidden="true" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={1.85} strokeLinecap="round" strokeLinejoin="round" className={'glyph '+className} {...props}><use href={'#icon-'+name}/></motion.svg>
+  function Icon({size=20,className='',...props}){
+    return <motion.svg viewBox="0 0 24 24" aria-hidden="true" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={1.85} strokeLinecap="round" strokeLinejoin="round" className={'glyph '+className} {...props}><Drawing name={name}/></motion.svg>
   }
+  Icon.hasMotion=hasIconMotion(name)
+  return Icon
 }
 export const ArrowUp=glyph('ArrowUp')
 export const Car=glyph('Car')

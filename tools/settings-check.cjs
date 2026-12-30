@@ -43,7 +43,7 @@ async function check(){
       await click('.tencent-plan')
       await page.locator('.city-plan:has-text("'+primary+'驾车")').waitFor({timeout:17000})
       await page.waitForTimeout(1400)
-      console.log('Driving:',await page.locator('.city-plan .title small').first().textContent())
+      console.log('Driving:',await page.locator('.plan-info .title small').textContent())
       await shot('road')
       await click('#tab-main')
     }
@@ -55,6 +55,7 @@ async function check(){
     await shot('maps')
     const rail=page.locator('.prefs-dock')
     const panel=page.locator('.prefs-sheet')
+    if(!sdk)await panel.screenshot({path:'qa/ui-service.png'})
     const start=await panel.boundingBox()
     await rail.locator('[aria-label=外观与动效]').hover()
     await shot('rail')

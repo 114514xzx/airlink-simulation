@@ -1,7 +1,9 @@
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
 import {AnimatePresence,motion} from 'motion/react'
-import {Button,Slider,Switch,bounce,pop,Count} from './controls'
+import {AutoHeight} from '@animate-ui/react/primitives/effects/auto-height'
+import {IconAction} from './iconMotion'
+import {Button,Slider,Switch,bounce,pop,Count,HighlightRows,BusyText} from './controls'
 import {Map,MapPin,Navigation,Palette,Info,Search,X,Check,ChevronRight,KeyRound,Eye,EyeOff,ArrowUpRight,ShieldCheck,UserRound,Link,BookOpen,RotateCcw,Settings as Gear,LoaderCircle} from './icons'
 import {api,online,mapName} from './mapSources'
 import {useLook,standardLook,changeLook,markSettings} from './uiPreferences'
@@ -34,12 +36,12 @@ function Dock({page,choose}){
     onPointerEnter={e=>{if(e.pointerType!=='touch')setHover(true)}} onPointerLeave={()=>setHover(false)}
     onFocus={e=>setFocus(e.target.matches(':focus-visible'))} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setFocus(false)}}
     initial={false} animate={{width:expanded?166:60}} transition={pop}>
-    {pages.map(({id,title,icon:Icon})=><motion.button key={id} aria-label={title} aria-current={id===page?'page':undefined}
+    {pages.map(({id,title,icon:Icon})=><IconAction key={id}><motion.button aria-label={title} aria-current={id===page?'page':undefined}
       onClick={()=>choose(id)} whileTap={{scale:.88}} whileHover={{x:2}} transition={bounce}>
       {id===page&&<motion.i layoutId="prefs-page" transition={pop}/>}
       <Icon size={19} animate={id===page?{rotate:[-12,7,0],scale:[.9,1.16,1]}:{rotate:0,scale:1}}/>
       <motion.span initial={false} animate={{opacity:expanded?1:0,x:expanded?0:-8}} transition={{duration:.13}}>{title}</motion.span>
-    </motion.button>)}
+    </motion.button></IconAction>)}
   </motion.nav>
 }
 
@@ -50,16 +52,16 @@ function Credentials({provider,stored,draft,edit}){
       const filled=stored?.[id],value=draft[id],visible=reveal===id
       const placeholder=value===''&&filled?'保存后清除':filled?'已配置 · 留空保留':'输入'+title
       return <div key={id} className="prefs-row">
-        <label htmlFor={'map-'+id}><b>{title}</b><small>{hint}</small></label>
+        <label htmlFor={'map-'+id}><b>{title}</b><small id={'hint-'+id}>{hint}</small></label>
         <div className={'credential'+(filled&&value===undefined?' saved':'')}>
-          <input id={'map-'+id} aria-label={title} type={visible?'text':'password'} autoComplete="new-password" spellCheck={false}
+          <input id={'map-'+id} aria-label={title} aria-describedby={'hint-'+id} type={visible?'text':'password'} autoComplete="new-password" spellCheck={false}
             maxLength={160} placeholder={placeholder} value={value||''}
             onChange={e=>edit(id,e.target.value.trim()||undefined)}/>
-          {!!value&&<button type="button" aria-label={(visible?'隐藏':'显示')+title} onClick={()=>setReveal(visible?null:id)}>
-            {visible?<EyeOff size={16}/>:<Eye size={16}/>}</button>}
-          {(filled||value)&&<button type="button" title={value!==undefined?'撤销修改':'清除配置'} aria-label={(value!==undefined?'撤销修改':'清除')+title}
+          {!!value&&<IconAction><button type="button" aria-label={(visible?'隐藏':'显示')+title} onClick={()=>setReveal(visible?null:id)}>
+            {visible?<EyeOff size={16}/>:<Eye size={16}/>}</button></IconAction>}
+          {(filled||value)&&<IconAction><button type="button" title={value!==undefined?'撤销修改':'清除配置'} aria-label={(value!==undefined?'撤销修改':'清除')+title}
             onClick={()=>{edit(id,value!==undefined?undefined:'');setReveal(null)}}>
-            {value!==undefined?<RotateCcw size={15}/>:<X size={15}/>}</button>}
+            {value!==undefined?<RotateCcw size={15}/>:<X size={15}/>}</button></IconAction>}
         </div>
       </div>
     })}
@@ -69,25 +71,25 @@ function Credentials({provider,stored,draft,edit}){
 function MapSettings({config,provider,select,drafts,edit,save,saving,error,dirty}){
   const source=sources[provider]
   return <div className="prefs-maps">
-    <div className="prefs-heading"><h3>地图来源</h3><small>底图、地点搜索和驾车路线同步切换</small></div>
+    <div className="prefs-heading"><h3>地图来源</h3></div>
     <div className="provider-options" role="group" aria-label="地图来源">
       {Object.entries(sources).map(([id,{title,icon:Icon}])=>
-        <motion.button type="button" key={id} className={'provider-option '+id} aria-label={title} aria-pressed={provider===id}
+        <IconAction key={id}><motion.button type="button" className={'provider-option '+id} aria-label={title} aria-pressed={provider===id}
           whileTap={{scale:.935}} whileHover={{y:-2}} transition={bounce} onClick={()=>select(id)}>
           {provider===id&&<motion.i className="provider-ring" layoutId="selected-map" transition={pop}/>}
           <span className="provider-icon"><Icon size={24} fill="currentColor" strokeWidth={1.5}/></span>
           <span className="provider-name"><b>{title}</b><small>{config?.provider===id?'当前使用':config?.[id].jsKey?'已配置':'未配置'}</small></span>
           <span className="provider-check">{provider===id&&<Check size={14} initial={{scale:.3}} animate={{scale:1}} transition={bounce}/>}</span>
-        </motion.button>)}
+        </motion.button></IconAction>)}
     </div>
     <div className="prefs-heading"><h3><KeyRound size={17}/>{source.title}密钥</h3>
       <a href={source.url} target="_blank" rel="noreferrer">前往控制台 <ArrowUpRight size={15}/></a></div>
     {config?<motion.div key={provider} initial={{opacity:.6,y:6}} animate={{opacity:1,y:0}} transition={bounce}>
       <Credentials {...{provider,stored:config[provider],draft:drafts[provider],edit}}/>
-    </motion.div>:<div className="prefs-group prefs-unavailable">{error||(!online?'双击项目中的「启动地图服务.cmd」，即可配置密钥和切换地图。':'正在读取本机配置…')}</div>}
-    <div className="prefs-note"><ShieldCheck size={16}/>密钥保存在本机项目目录，已保存的值不会回显。</div>
+    </motion.div>:<div className="prefs-group prefs-unavailable">{error||(!online?'双击项目中的「启动地图服务.cmd」，即可配置密钥和切换地图。':<BusyText>正在读取本机配置…</BusyText>)}</div>}
     <div className="prefs-actions">
-      <small role="status" className={error?'prefs-error':''}>{config&&error?error:dirty?'保存将重新加载页面并重置仿真，中心和站址会保留。':'切换来源后，原地图的密钥仍会保留。'}</small>
+      <small role="status" className={error?'prefs-error':''}>{config&&error?error:dirty?'保存后重新加载仿真，保留中心和站址。':
+        config&&<span className="prefs-note"><ShieldCheck size={16}/>密钥仅保存在本机，已保存的值不会回显。</span>}</small>
       <Button type="primary" className="save-config" disabled={!config||!dirty||saving} loading={saving} icon={<Check size={16}/>} onClick={save}>保存并重载</Button>
     </div>
   </div>
@@ -98,16 +100,15 @@ function Appearance(){
   return <>
     <div className="prefs-heading"><h3>玻璃效果</h3><Button size="small" icon={<RotateCcw size={14}/>} onClick={()=>changeLook(standardLook)}>恢复默认</Button></div>
     <div className="prefs-group">
-      <div className="prefs-row"><label><b>背景模糊</b><small>调整浮动界面下方的地图细节</small></label>
+      <div className="prefs-row"><label><b>背景模糊</b></label>
         <div className="prefs-blur"><Slider min={10} max={44} step={1} title="背景模糊" unit="px" value={look.blur} onChange={blur=>changeLook({blur})}/><b><Count value={look.blur}/> px</b></div>
       </div>
-      <div className="prefs-row"><label><b>跟随高光</b><small>移动指针时，玻璃表面的光泽跟随变化</small></label>
-        <Switch aria-label="跟随高光" checked={look.glint} onChange={glint=>changeLook({glint})}/></div>
+      <div className="prefs-row"><label htmlFor="follow-glint"><b>跟随高光</b></label>
+        <Switch id="follow-glint" aria-label="跟随高光" checked={look.glint} onChange={glint=>changeLook({glint})}/></div>
     </div>
     <div className="prefs-heading"><h3>界面动画</h3></div>
-    <div className="prefs-group"><div className="prefs-row"><label><b>减弱动态效果</b><small>减少界面位移与缩放，保留仿真运动</small></label>
-      <Switch aria-label="减弱动态效果" checked={look.reduce} onChange={reduce=>changeLook({reduce})}/></div></div>
-    <div className="prefs-note">这些偏好在当前浏览器中即时生效。</div>
+    <div className="prefs-group"><div className="prefs-row"><label htmlFor="reduce-motion"><b>减弱动态效果</b><small>保留车辆和无人机的运动</small></label>
+      <Switch id="reduce-motion" aria-label="减弱动态效果" checked={look.reduce} onChange={reduce=>changeLook({reduce})}/></div></div>
   </>
 }
 function About(){
@@ -128,12 +129,12 @@ function About(){
       <span className="developer-link">GitHub 主页<ArrowUpRight size={17}
         variants={{rest:{x:0,y:0},hover:{x:2,y:-2}}} transition={bounce}/></span>
     </motion.a>
-    <div className="prefs-group">
+    <div className="prefs-group"><HighlightRows className="about-links">
       {[[Link,'项目主页','GitHub',project],[BookOpen,'使用说明','README',project+'#readme'],[Info,'问题反馈','Issues',project+'/issues']].map(([Icon,label,name,url])=>
-        <motion.a key={label} className="prefs-row" href={url} rel="noreferrer" target="_blank" whileTap={{scale:.985}} transition={bounce}>
+        <IconAction key={label}><motion.a className="prefs-row" href={url} rel="noreferrer" target="_blank" whileTap={{scale:.985}} transition={bounce}>
           <b><Icon size={17}/>{label}</b><span>{name}<ArrowUpRight size={16}/></span>
-        </motion.a>)}
-    </div>
+        </motion.a></IconAction>)}
+    </HighlightRows></div>
   </div>
 }
 
@@ -190,15 +191,17 @@ function SettingsWindow({close}){
     <div className="prefs-sheet">
       <div className="prefs-top">
         <div className="prefs-crumb"><Gear size={18}/>设置<ChevronRight size={15}/><b>{current.title}</b></div>
-        <div className="prefs-search">
+        <IconAction><div className="prefs-search">
           <Search size={16}/><input ref={input} type="text" aria-label="搜索设置" placeholder="搜索设置" value={query} onChange={e=>setQuery(e.target.value)}
             onKeyDown={e=>{if(e.key==='Enter'&&results.length)choose(results[0].id)}}/>
           {query&&<button aria-label="清除搜索" onClick={()=>setQuery('')}><X size={14}/></button>}
           {query.trim()&&<motion.div className="prefs-results" initial={{y:-4,scale:.96}} animate={{y:0,scale:1}} transition={bounce}>
-            {results.map(({title,id,icon:Icon})=><button key={id} onClick={()=>choose(id)}><Icon size={16}/>{title}<ChevronRight size={15}/></button>)}
-            {!results.length&&<small>未找到相关设置</small>}
+            <AutoHeight transition={pop}><HighlightRows>
+              {results.map(({title,id,icon:Icon})=><IconAction key={id}><button onClick={()=>choose(id)}><Icon size={16}/>{title}<ChevronRight size={15}/></button></IconAction>)}
+            </HighlightRows>
+            {!results.length&&<small>未找到相关设置</small>}</AutoHeight>
           </motion.div>}
-        </div>
+        </div></IconAction>
         <Button className="prefs-close" aria-label="关闭设置" icon={<X size={17}/>} onClick={leave}/>
       </div>
       <div className="prefs-body" ref={body}>

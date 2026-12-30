@@ -10,12 +10,18 @@ async function verify(browser, file) {
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text().slice(0,300)) })
   page.setDefaultTimeout(10000)
   try {
-    await page.goto(pathToFileURL(resolve(file)).href+'#local')
+    const url=pathToFileURL(resolve(file)).href
+    for(const hash of ['#route','#local','']){
+      await page.goto(url+hash)
+      await page.reload()
+      await page.locator('.city .van-pin').waitFor()
+      assert.equal(await page.locator('.map-top button').count(),3)
+      assert.equal(await page.locator('.route-open,.regional,.map-truck').count(),0)
+      await page.locator('.pressure-open').waitFor()
+    }
     const play = page.locator('.play')
     await play.waitFor()
-    await page.reload()
-    await page.waitForFunction(() => document.querySelector('.leaflet-image-layer')?.naturalWidth > 0)
-    await play.waitFor()
+    await page.locator('.geo.leaflet-container').waitFor()
     await play.click()
     await page.locator('.play', {hasText:'暂停仿真'}).waitFor()
     const clock = page.locator('.timing>span')
@@ -28,7 +34,7 @@ async function verify(browser, file) {
     assert.equal(await clock.innerText(), paused)
     if (file === 'index.html') await page.screenshot({path:'qa/entry.png'})
     assert.deepEqual(errors, [])
-    console.log('Offline open, reload, terrain, start and pause OK:', file)
+    console.log('Offline open, legacy bookmarks, city map, start and pause OK:', file)
   } catch (e) {
     console.error(file, errors)
     throw e
@@ -38,7 +44,7 @@ async function verify(browser, file) {
 }
 
 ;(async () => {
-  const browser = await chromium.launch({channel:'chrome',headless:true})
+  const browser = await chromium.launch({channel:'msedge',headless:true})
   try {
     for (const file of ['index.html','dist/index.html',...process.argv.slice(2)]) {
       await verify(browser, file)

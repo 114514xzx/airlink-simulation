@@ -5,12 +5,75 @@ import {RippleButton} from './magicui/ripple-button'
 import {MagicCard} from './magicui/magic-card'
 import {BlurFade} from './magicui/blur-fade'
 import NumberFlow,{continuous,useCanAnimate} from '@number-flow/react'
+import {Switch as ElasticSwitch} from '@animate-ui/react/primitives/radix-ui/switch'
+import {Highlight,HighlightItem} from '@animate-ui/react/primitives/effects/highlight'
+import {ShimmeringText} from '@animate-ui/react/primitives/texts/shimmering'
+import {IconAction} from './iconMotion'
 import {useLook} from './uiPreferences'
-import {Check,ChevronDown,LoaderCircle,X} from './icons'
+import {Check,ChevronDown,ChevronRight,LoaderCircle,X} from './icons'
 
 export {BlurFade}
 export const pop={type:'spring',stiffness:510,damping:20,mass:.82}
 export const bounce={type:'spring',stiffness:460,damping:15,mass:.76}
+// Only animate content inside the glass. Keep the heading and its actions
+// separate so activating a menu never toggles the section.
+export function SideGroup({title,summary,actions,children,className='',initial=false,open,onToggle}){
+  const [expanded,setExpanded]=useState(initial)
+  const shown=open??expanded
+  const id=useId()
+  const look=useLook()
+  const reduced=useReducedMotion()||look.reduce
+  const transition=reduced?{duration:0}:{...pop,damping:27}
+  // A spring can briefly make a fitting list scroll. Ease the actual height
+  // to its limit and keep the spring on the heading and its controls.
+  const fold=reduced?transition:{...transition,height:{duration:.31,ease:[.22,1,.36,1]}}
+  return <section className={'side-group '+className}>
+    <div className="title">
+      <h2><motion.button type="button" className="side-toggle" aria-expanded={shown} aria-controls={id} aria-label={title}
+        whileTap={reduced?undefined:{scale:.96}} transition={pop} onClick={()=>{if(open===undefined)setExpanded(!shown);onToggle?.(!shown)}}>
+        <ChevronRight size={17} initial={false} animate={{rotate:shown?90:0}} transition={transition}/>
+        {title}{summary&&<small>{summary}</small>}
+      </motion.button></h2>
+      {actions}
+    </div>
+    <div id={id} className="side-fold" inert={!shown}>
+      <AnimatePresence initial={false}>
+        {shown&&<motion.div className="fold-clip" initial={{height:0,opacity:0,'--fold-scroll':'hidden'}}
+          animate={{height:'auto',opacity:1,transitionEnd:{'--fold-scroll':'auto'}}}
+          exit={{height:0,opacity:0}} transition={fold}>
+          <div className="fold-content">{children}</div>
+        </motion.div>}
+      </AnimatePresence>
+    </div>
+  </section>
+}
+
+export function BusyText({children}){
+  return <ShimmeringText text={children} duration={1.25} color="var(--muted)" shimmeringColor="var(--mint)"/>
+}
+
+// Share one spring-driven background across the list. Keep it inside the
+// scrolling content so it moves with its row and never covers a click target.
+export function HighlightRows({children,className=''}){
+  const [active,setActive]=useState(null)
+  return <Highlight mode="parent" controlledItems containerClassName={'glide-rows '+className}
+    click={false} value={active} className="glide-plate" transition={pop} exitDelay={0}>
+    {React.Children.map(children,(child,i)=>{
+      if(!React.isValidElement(child))return child
+      const value='row-'+i
+      const enter=()=>setActive(value)
+      const leave=()=>setActive(v=>v===value?null:v)
+      return <HighlightItem asChild value={value}>
+        {React.cloneElement(child,{
+          onPointerEnter:e=>{if(e.pointerType!=='touch')enter()},
+          onPointerDown:enter,onPointerLeave:leave,onPointerCancel:leave,
+          onPointerUp:e=>{if(e.pointerType==='touch')leave()},
+          onFocus:e=>{if(e.target.matches(':focus-visible'))enter()},onBlur:leave
+        })}
+      </HighlightItem>
+    })}
+  </Highlight>
+}
 // Vertical Motion dock. Measure against the resting hit areas so that a
 // magnified icon cannot push adjacent buttons away from the pointer.
 function DockItem({pointer,index,children}){
@@ -67,12 +130,13 @@ const Ripple=motion.create(RippleButton)
 export function Button({type,size,icon,loading,block,disabled,className='',children,ref,...props}){
   const pin=['destination','bottleneck','map-truck','flying','open-camera'].includes(className)
   const Element=pin?motion.button:Ripple
-  return <Element ref={ref} type="button" disabled={disabled||loading}
+  const button=<Element ref={ref} type="button" disabled={disabled||loading}
     className={['control',!pin&&'ripple',!children&&icon&&'icon-only',type,size,block&&'block',className].filter(Boolean).join(' ')}
     whileHover={disabled?undefined:{scale:pin?1.09:children?1.045:1.13,y:-1}} whileTap={{scale:children ? .91 : .80,y:1}}
     transition={bounce} {...(!pin?{rippleColor:'#8bffe599',duration:'450ms'}:{})} {...props}>
     {loading?<LoaderCircle size={16} className="spinner"/>:icon}{children}
   </Element>
+  return icon?.type?.hasMotion||className==='play'?<IconAction>{button}</IconAction>:button
 }
 
 // Motion overlays render outside the blurred and scrollable panels.
@@ -137,14 +201,14 @@ export function Popover({children,content,align='start',width=230,menu=false}){
   </>
 }
 export function Dropdown({children,items,value,onChange,width=175,align}){
-  return <Popover width={width} align={align} menu content={close=>items.map((item,i)=>
+  return <Popover width={width} align={align} menu content={close=><HighlightRows>{items.map((item,i)=>
     <motion.button type="button" className="option" key={item.value}
       role={value===undefined?'menuitem':'menuitemradio'} aria-checked={value===undefined?undefined:item.value===value}
       initial={{opacity:0,x:-10}} animate={{opacity:1,x:0}} transition={{...pop,delay:Math.min(i,6)*.025}}
-      whileHover={{x:2}} whileTap={{scale:.9}} onClick={()=>{onChange(item.value);close()}}>
+      whileTap={{scale:.94}} onClick={()=>{onChange(item.value);close()}}>
       {item.label}{value===item.value&&<Check size={15}/>}
     </motion.button>
-  )}>{children}</Popover>
+  )}</HighlightRows>}>{children}</Popover>
 }
 export function Select({options,value,onChange,...props}){
   return <Dropdown items={options} value={value} onChange={onChange} align="end" width={props.className==='wind-dir'?149:182}>
@@ -168,21 +232,21 @@ export function Segmented({options,value,onChange,className='',...props}){
       transition={{type:'spring',stiffness:495,damping:25,mass:.78}}/>}
     {entries.map(o=>{
       const checked=o.value===value
-      return <motion.button key={o.value} type="button" data-id={o.value} className={nav?'nav-option':'segment'}
+      const button=<motion.button key={o.value} type="button" data-id={o.value} className={nav?'nav-option':'segment'}
         role={nav?'tab':'radio'} aria-selected={nav?checked:undefined} aria-checked={nav?undefined:checked}
         id={nav?'tab-'+o.value:undefined} aria-controls={nav?'module':undefined} tabIndex={checked?0:-1}
         onClick={()=>onChange(o.value)} whileTap={{scale:.88}} whileHover={{y:-1,scale:1.035}} transition={bounce}>
         {checked&&!nav&&<motion.span layoutId={id} className="segment-active" transition={{type:'spring',stiffness:480,damping:25,mass:.78}}/>}
         <span className="segment-text">{o.label}</span>
       </motion.button>
+      return nav?<IconAction key={o.value}>{button}</IconAction>:button
     })}
   </div>
 }
 export function Switch({checked,onChange,disabled,...props}){
-  return <motion.button type="button" role="switch" className="toggle" aria-checked={checked} disabled={disabled}
-    {...props} onClick={()=>onChange(!checked)} whileTap={{scale:.92}} whileHover={{scale:1.05}}>
-    <motion.span animate={{x:checked?21:0}} whileTap={{scaleX:1.35,scaleY:.83}} transition={bounce}/>
-  </motion.button>
+  return <ElasticSwitch.Root className="toggle" checked={checked} disabled={disabled} {...props} onCheckedChange={onChange}>
+    <ElasticSwitch.Thumb transition={bounce}/>
+  </ElasticSwitch.Root>
 }
 export function Slider({min,max,step,value,onChange,title,unit}){
   const [show,set]=useState(false)

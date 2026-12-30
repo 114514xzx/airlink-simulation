@@ -44,8 +44,8 @@ test('signed search, compressed driving coordinates and both categories of rest 
   await assert.rejects(()=>api('/api/search',{q:'拒绝'}),/121/)
 })
 
-test('one 250 km plan uses only three initial upstream calls across concurrent clients, then hits cache',async t=>{
-  const {demo,along}=await import('../src/trip.js')
+test('one custom route uses only three initial upstream calls across concurrent clients, then hits cache',async t=>{
+  const path=[{lat:26.07,lng:119.28},{lat:26.09,lng:119.24},{lat:26.12,lng:119.22}]
   const calls=[]
   t.mock.method(globalThis,'fetch',async url=>{
     const u=new URL(url)
@@ -55,8 +55,8 @@ test('one 250 km plan uses only three initial upstream calls across concurrent c
     return Response.json({status:0,count:300,data:Array(20).fill({title:'测试服务区',location:{lat:26,lng:119}})})
   })
   async function client(){
-    await api('/api/drive',{from:demo.pts[0],to:demo.pts.at(-1)})
-    const result=await api('/api/stops',{path:along(demo)})
+    await api('/api/drive',{from:path[0],to:path.at(-1)})
+    const result=await api('/api/stops',{path})
     assert.equal(result.partial,true)
     assert.equal(result.more.length,2)
   }

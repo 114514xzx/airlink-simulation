@@ -1,6 +1,6 @@
 .city .launch-card{font-variant-numeric:tabular-nums}
 .city .launch-card h2+small{font-weight:620}
-.city .launch-card .icon-only,.city .pressure-tools .icon-only{width:28px;min-width:28px;height:28px;min-height:28px;padding:0;border:1px solid #2268611f;background:#ffffffab;color:var(--mint)}
+.city .launch-card .icon-only,.city .pressure-tools .icon-only{width:28px;min-width:28px;height:28px;min-height:28px;padding:0;border:0;background:transparent;color:var(--mint)}
 .city .launch-card .pressure-model{height:71px;pointer-events:none}
 .city .mini-pressure{position:relative}
 .city .bay-preview{display:grid;grid-template-columns:repeat(3,1fr);margin-top:-71px}
@@ -16,16 +16,16 @@
 .pressure-scale span:nth-of-type(2){position:absolute;left:calc(50% - 12px);color:#163948;font-weight:680;text-shadow:0 0 3px white}
 .city .pressure-plot{height:62px;width:100%;min-width:0;margin-top:5px}
 .city .pressure-plot *{outline:none}
-.city .launch-card .launch-wind{border-top:1px solid #2e597519;padding-top:6px;font-size:11.5px}
-.city .dialog-content:has(.pressure-view){width:min(980px,95vw);padding:20px 24px;max-height:96dvh;overflow-x:hidden;background:linear-gradient(155deg,#fffffff7,#eef7fcf2)}
+.city .launch-card .launch-wind{padding-top:7px;font-size:12px}
+.city .dialog-content:has(.pressure-view){width:min(1030px,95vw);padding:24px 30px;max-height:96dvh;overflow-x:hidden;background:linear-gradient(155deg,#fffffff7,#eef7fcf2)}
 .city .dialog-content:has(.pressure-view)>.title{margin-bottom:12px}
-.city .pressure-view{display:grid;gap:11px;font-size:13px;line-height:1.4;font-variant-numeric:tabular-nums}
+.city .pressure-view{display:grid;grid-template-columns:minmax(0,1fr);gap:15px;font-size:13px;line-height:1.4;font-variant-numeric:tabular-nums}
 .pressure-view .pressure-heading,.pressure-view .model-switches,.pressure-view .pressure-tools,.pressure-view .pressure-player{display:flex;gap:8px;align-items:center}
 .pressure-view .pressure-heading{justify-content:space-between;flex-wrap:wrap}
 .pressure-view .segments{width:min(435px,100%)}
 .pressure-view .segment{padding-inline:10px;white-space:nowrap;font-size:13px}
 .pressure-view .model-switches span:nth-of-type(2){margin-left:13px}
-.pressure-stage{position:relative;border-radius:18px;background:radial-gradient(ellipse at 50% 60%,#fff8 10%,#cfe3f163 100%),linear-gradient(#f0f9ffcb,#eaf3fb);border:1px solid #5a8da81d;overflow:hidden}
+.pressure-stage{position:relative;border-radius:18px;background:radial-gradient(ellipse at 50% 60%,#fff8 10%,#cfe3f163 100%),linear-gradient(#f0f9ffcb,#eaf3fb);overflow:hidden}
 .pressure-stage:before{content:"";position:absolute;inset:0;background:linear-gradient(#3574970b 1px,transparent 1px),linear-gradient(90deg,#3574970b 1px,transparent 1px);background-size:27px 27px;pointer-events:none;mask-image:linear-gradient(#0005,#000)}
 .pressure-stage>.field{position:absolute;top:11px;left:16px;right:16px;color:#40586e;pointer-events:none;font-size:12px;z-index:1}
 .pressure-stage>.stage-bottom{top:auto;bottom:9px}
@@ -35,12 +35,13 @@
 .pressure-model{display:block;position:relative;width:100%;height:clamp(226px,32vh,340px);touch-action:none;cursor:grab;filter:drop-shadow(1px 5px 4px #214b651c)}
 .pressure-model:active{cursor:grabbing}
 .pressure-tip{position:absolute;pointer-events:none;z-index:2;translate:-50% 0;padding:5px 10px;color:white;background:#123449ed;font-size:12px;border-radius:8px;white-space:nowrap}
-.pressure-stage{padding-bottom:28px}
+.pressure-stage{padding:14px 0 28px}
 .pressure-rows{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.pressure-rows>button{display:grid;gap:4px;padding:11px 15px;background:#ffffffab;border-radius:14px;border:1px solid #6d92b229;box-shadow:0 2px 4px #264e6d08}
-.pressure-rows>button[aria-pressed=true]{border-color:var(--bay);box-shadow:inset 0 0 0 1px var(--bay)}
+.pressure-rows>button{display:grid;gap:7px;padding:8px 12px;border-radius:13px;transition:background-color .22s}
+.pressure-rows>button:hover{background:#ffffff88}
+.pressure-rows>button[aria-pressed=true]{background:color-mix(in srgb,var(--bay) 8%,transparent)}
 .pressure-rows>button>div{display:flex;align-items:center;justify-content:space-between;gap:5px;color:var(--secondary);font-size:12px}
-.pressure-rows strong{font-size:17px;color:var(--ink)}
+.pressure-rows strong{font-size:19px;color:var(--ink)}
 .pressure-rows b{font-size:13px}
 .pressure-rows div>span+span{font-weight:600;color:var(--ink)}
 .city .curve-caption{font-size:13px}
@@ -49,7 +50,13 @@
 .city .pressure-player{gap:15px}
 .city .pressure-player .slide{flex:1;margin:0}
 .city .pressure-player button{min-height:33px}
-.city .pressure-note{font-size:12px;color:#41576b;margin:0;line-height:1.55}
+.city .pressure-about{padding:8px 12px 12px}
+.city .pressure-note{font-size:14px;color:#41576b;margin:8px 0 0;line-height:1.75}
+.city .pressure-view .pressure-info{color:var(--secondary);font-weight:550;padding:0 9px;background:transparent;margin-right:11px}
+.city .pressure-info[aria-expanded=true] svg{rotate:0deg}
+.city .model-switches{font-size:14px}
+.city .pressure-stage .pressure-tools .control{width:33px;height:33px}
+.city .pressure-stage .pressure-tools{gap:5px}
 .city .pressure-note b{color:#a34b09}
 .city .pressure-view .pressure-mode{width:min(370px,100%)}
 .city .pressure-view .lift-stations{width:min(345px,100%)}
@@ -58,7 +65,7 @@
 .city .pressure-player.roof-controls span{white-space:nowrap}
 .city .pressure-player.roof-controls .slide{min-width:65px}
 .city .pressure-player .slide-tip{z-index:2}
-.city .pressure-stage .field>span{padding:2px 6px;border-radius:6px;background:#f1f8ffba}
+.city .pressure-stage .field>span{padding:2px 0}
 @media(max-height:760px){
  .city .pressure-view .pressure-model{height:185px}
  .city .pressure-view .pressure-plot{height:72px}
@@ -71,7 +78,7 @@
 }
 .city .city-wind-note{font-size:12px;color:#116959;margin-top:-4px}
 @media(max-height:810px){
- .city .pressure-view{gap:8px}
+ .city .pressure-view{gap:10px}
  .city .dialog-content:has(.pressure-view){padding:15px 21px}
  .city .dialog-content:has(.pressure-view)>.title{margin-bottom:7px}
  .city .pressure-rows>button{padding:7px 13px;gap:2px}
@@ -82,7 +89,16 @@
 }
 @media(max-width:800px){
  .pressure-view .pressure-heading{justify-content:center}
+ .city .pressure-view{gap:clamp(8px,5dvh - 31px,13px)}
  .city .pressure-rows{gap:4px}
+ .city .dialog-content:has(.pressure-view){padding:16px}
+ .city .pressure-view .pressure-stage .pressure-model{height:clamp(165px,45vw,210px)}
+ .city .pressure-view .pressure-info{margin-right:10px;padding:0;gap:4px;font-size:12px}
+ .city .model-switches{font-size:12px;gap:6px}
+ .city .model-switches span:nth-of-type(2){margin-left:5px}
+ .city .pressure-stage>.field{left:10px;right:10px;font-size:11px;flex-wrap:wrap}
+ .city .pressure-view .segments{max-width:100%}
+ .city .pressure-view .pressure-heading{gap:10px}
  .city .pressure-rows>button{padding:6px 3px}
  .city .pressure-rows>button>div{flex-direction:column;gap:0;font-size:11px}
  .city .pressure-rows>button strong{font-size:14px}
@@ -95,4 +111,7 @@
 @media(max-width:620px){
  .city .map-top .pressure-open .relative{font-size:0;gap:0}
  .pressure-stage .pressure-scale{width:150px}
+ .city .pressure-view .pressure-player.roof-controls{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:14px}
+ .city .roof-controls>b{display:none}
+ .city .roof-controls>button{grid-column:1/-1}
 }

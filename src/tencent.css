@@ -1,4 +1,4 @@
-/* The Tencent street tiles are light. Scope the palette to this map only.
+/* The city and regional light maps share the playback bar's glass.
    Menus and tooltips are mounted in a portal outside the application shell. */
 body:has(.shell.tencent){
   color-scheme:light;
@@ -15,8 +15,8 @@ body:has(.shell.tencent){
     0 0 0 .5px #28527315,0 2px 4px #1933480a,0 9px 25px -8px #1e476639;
 }
 .shell.tencent{
-  --pane-glass:linear-gradient(128deg,#ffffffa6,#fcffff70 47%,#f5fbff80);
-  --pane-filter:blur(calc(var(--glass-radius,28px) * 1.2143)) saturate(165%) brightness(1.035);
+  --pane-glass:linear-gradient(150deg,#ffffff8c,#ffffff4d 52%,#f6fdff73);
+  --pane-filter:blur(var(--glass-radius,28px)) saturate(175%) brightness(1.04);
   --rim:#ffffff98;
   --free:#087c62;--slow:#985309;--jam:#c33832;--alert-ink:var(--jam);
   --idle:#586e7d;--unit-1:#9a570d;--unit-2:#007e72;--unit-3:#235fbe;
@@ -40,7 +40,7 @@ body:has(.shell.tencent){
 .tencent .compass svg{filter:drop-shadow(0 1px 3px #31556e52)}
 .tencent .compass path:first-child{fill:#236771}
 .tencent .compass path:last-child{fill:white}
-.shell.tencent :is(.nav,aside .magic.panel,.playbar,.map-top .glass,.zoom,.legend,.event){
+.shell.tencent :is(.nav,.panel,.glass,.event){
   background:var(--pane-glass);
   border:1px solid var(--rim);
   box-shadow:var(--edge-light);
@@ -48,45 +48,38 @@ body:has(.shell.tencent){
   -webkit-backdrop-filter:var(--pane-filter);
   border-top-color:#fffffff0;
   border-left-color:#ffffffc7;
+  text-shadow:0 1px 1px #ffffff68;
 }
+/* The shared reflection replaces the second tint and moving rim in MagicCard. */
+.tencent aside .magic>[aria-hidden]{display:none}
 /* Keep the map visible behind each individual surface. The two optical
    layers sit behind the foreground and never filter type or hit targets. */
-.tencent :is(.nav,.playbar,.map-top .glass,aside .magic.panel,.legend,.zoom,.event)::before,
-.tencent :is(.nav,.playbar,.map-top .glass,aside .magic.panel,.legend,.zoom,.event)::after{
+.tencent :is(.nav,.panel,.glass,.event)::before,
+.tencent :is(.nav,.panel,.glass,.event)::after{
   content:"";position:absolute;pointer-events:none;inset:0;border-radius:inherit;z-index:-1;
 }
-.tencent :is(.nav,.playbar,.map-top .glass,aside .magic.panel,.legend,.zoom,.event)::before{
+.tencent :is(.nav,.panel,.glass,.event)::before{
   background:linear-gradient(145deg,#ffffffeb,transparent 23%,#ffffff32 45%,#ffffffb8 73%,transparent 88%,#fff);
   padding:1.3px;
   -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
   -webkit-mask-composite:xor;mask-composite:exclude;
 }
-.tencent :is(.nav,.playbar,.map-top .glass,aside .magic.panel,.legend,.zoom,.event)::after{
+.tencent :is(.nav,.panel,.glass,.event)::after{
   background:radial-gradient(ellipse 175px 85px at var(--glint-x,20%) var(--glint-y,0%),#fff9,transparent 98%);
   opacity:0;transition:opacity .28s;
 }
 @media(hover:hover) and (prefers-reduced-motion:no-preference){
-  .tencent :is(.nav,.playbar,.map-top .glass,aside .magic.panel,.legend,.zoom,.event):hover::after{opacity:.64}
-}
-.tencent :is(.map-top .glass,.legend,.zoom,.nav,.playbar){
-  --pane-glass:linear-gradient(150deg,#ffffff8c,#ffffff4d 52%,#f6fdff73);
-  --pane-filter:blur(calc(var(--glass-radius,28px) * 1)) saturate(175%) brightness(1.04);
+  .tencent :is(.nav,.panel,.glass,.event):hover::after{opacity:.64}
 }
 .shell.tencent .map-top .glass{
-  --pane-filter:blur(calc(var(--glass-radius,28px) * 0.9286)) saturate(185%) brightness(1.025);
-  --pane-glass:linear-gradient(145deg,#ffffff8c,#d7edf749 54%,#f5ffff75);
   border-radius:13px;
 }
 .shell.tencent .map-top .glass:hover{
-  background:linear-gradient(145deg,#ffffffad,#ffffff61 50%,#edfffc83)!important;
   color:#00685f;
 }
 .shell.tencent .map-top .glass:is([aria-pressed=true],[aria-expanded=true]){
-  background:linear-gradient(135deg,#f4fffd9c,#a4f4e151 65%,#eafffb88);
+  background-color:#00a38b12;
   border-color:#ffffffc4;color:#005d54;
-}
-.tencent .nav,.tencent .legend,.tencent .playbar,.tencent .map-top .glass{
-  text-shadow:0 1px 1px #ffffff68;
 }
 .tencent .playbar .control.primary{text-shadow:none}
 .tencent .playbar .step-track{background:#35597230}
@@ -186,13 +179,13 @@ body:has(.tencent) .segments:not(.angle) .segment[aria-checked=true]{color:var(-
 body:has(.tencent) .segments:not(.angle) .segment-active{background:white;box-shadow:0 1px 4px #36536c17}
 body:has(.tencent) :focus-visible{outline-color:#00746a!important}
 @media (prefers-reduced-motion:no-preference){
-  .shell :is(.nav,.panel,.map-top .glass,.zoom,.legend,.playbar,.event){
+  .shell :is(.nav,.panel,.glass,.event){
     transition:box-shadow .24s,border-color .24s,color .22s,background-color .22s;
   }
   .tencent .geo{animation:street-reveal .28s ease-out}
   @keyframes street-reveal{from{opacity:.35}to{opacity:1}}
 }
 @supports not (backdrop-filter:blur(1px)){
-  .shell.tencent :is(.nav,.panel,.map-top .glass,.playbar,.legend,.zoom,.event),
+  .shell.tencent :is(.nav,.panel,.glass,.event),
   .tencent .dialog-content,body:has(.tencent) .floating{--pane-glass:#fbfdff;background:#fbfdff!important}
 }

@@ -39,7 +39,7 @@ export function JamEditor({s,p,update,draft,edit,busy}){
     edit(null)
   }
   return <div className="jam-editor">
-    <div className="field"><b>自定义拥堵路段</b>
+    <div className="field"><span>拥堵路段</span>
       <Button size="small" className="jam-add" disabled={busy} icon={draft?<X size={15}/>:<Plus size={15}/>} onClick={()=>edit(draft?null:{from:'',to:'',speed:8})}>{draft?'取消':'地图选段'}</Button>
     </div>
     <AnimatePresence initial={false}>

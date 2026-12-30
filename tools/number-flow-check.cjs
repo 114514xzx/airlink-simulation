@@ -12,6 +12,7 @@ async function verify(){
   page.setDefaultTimeout(6000)
   try{
     await page.goto(pathToFileURL(resolve('index.html')).href)
+    await page.locator('.city-knobs .side-toggle').click()
     const flow=page.locator('.city-knobs .flow')
     const roll=flow.locator('number-flow-react'),input=flow.locator('input')
     await roll.waitFor()

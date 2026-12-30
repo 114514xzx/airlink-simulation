@@ -43,7 +43,7 @@ main{height:calc(100dvh - var(--header));position:relative;isolation:isolate}
 .map-top{position:absolute;top:var(--margin);left:var(--margin);gap:10px}
 .glass,.map-top .glass{border-radius:11px;background:#111c29ed}
 .map-top .control{height:44px;padding:0 15px;gap:9px;font-weight:550}
-.map-top .control:hover{background:#223241!important}
+.shell:not(.tencent) .map-top .control:hover{background-color:#223241a0}
 .place .glyph:first-child{color:var(--mint)}
 .place svg:last-child{margin-left:4px;color:#aab9c6}
 .layers{width:192px}
@@ -385,7 +385,7 @@ aside{overflow:auto;overscroll-behavior:contain;border-radius:16px}
  --pane-glass:linear-gradient(135deg,#c5eaff1e,transparent 42%,#0e234813),#051a3085;
  --pane-filter:blur(calc(var(--glass-radius,28px) * 0.5)) saturate(185%) brightness(.63)
 }
-.shell .nav,.shell aside .magic.panel,.shell .playbar,.shell .map-top .glass,.shell .zoom,.shell .legend,.shell .event{
+.shell :is(.nav,.panel,.glass,.event){
  background:var(--pane-glass);border:1px solid var(--rim);
  -webkit-backdrop-filter:var(--pane-filter);backdrop-filter:var(--pane-filter);
  box-shadow:inset 0 1px 0 #f9ffff30,inset 1px 0 1px #e5fcff0c,inset 0 -1px 1px #d5f3ff0f,0 9px 26px -6px #010d2154
@@ -453,14 +453,29 @@ button:disabled{opacity:.55;cursor:not-allowed}
 /* Keep the immediate value in the gap between the label and rolling digits. */
 .range .slide-tip{left:clamp(min(50%,135px),var(--tip-position),max(50%,100% - 130px));padding:4px 7px;font-size:11px}
 .hint-pop{z-index:1100;text-align:center}
-.toggle{height:24px;width:45px;display:flex;align-items:center;padding:3px;border-radius:15px;background:#577084;transition:background-color .2s,box-shadow .2s}
+.toggle{height:24px;width:45px;display:flex;align-items:center;padding:3px;border-radius:15px;background:#577084;transition:background-color .2s,box-shadow .2s,scale .24s cubic-bezier(.2,1.5,.4,1)}
 .toggle[aria-checked=true]{background:var(--mint);box-shadow:0 0 12px #43e7c52e}
-.toggle span{width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 4px #102d4155}
+.toggle span{width:18px;height:18px;flex-shrink:0;border-radius:50%;background:#fff;box-shadow:0 1px 4px #102d4155}
+.toggle span[data-state=checked]{margin-left:auto}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ :root:not([data-reduced]) .toggle:enabled:hover{scale:1.055}
+}
 .section-select,.wind-dir{border:1px solid #d2f5ff36;background:#03152466}
 .section-select .relative,.wind-dir .relative{justify-content:space-between}
 .floating{background-color:#0c1c2bd9;padding:6px;border-radius:14px;z-index:980;box-shadow:0 14px 42px #000a1a59;max-height:calc(100dvh - 18px);overflow-y:auto}
 .floating .option{justify-content:space-between;width:100%;padding:0 12px;height:37px;white-space:nowrap;border-radius:8px;transition:background .16s,color .16s}
 .option[aria-checked=true]{background:#4dffe41f;color:#86ffe6}
+.glide-rows>[data-highlight]{position:relative}
+/* Let the focus ring use the menu padding without scrolling on spring overshoot. */
+.floating[role=menu]>.glide-rows{overflow:clip;overflow-clip-margin:5px}
+.glide-plate{pointer-events:none;border-radius:11px;background:color-mix(in srgb,var(--mint) 10%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--mint) 9%,transparent)}
+.floating .glide-plate{border-radius:8px}
+.floating .option[data-highlight]:hover:not([aria-checked=true]),body:has(.tencent) .floating .option[data-highlight]:hover:not([aria-checked=true]){background-color:transparent}
+.control[aria-haspopup=menu] .glyph:last-child:not(:first-child){transition:rotate .36s cubic-bezier(.2,1.54,.4,1)}
+.control[aria-haspopup=menu][aria-expanded=true] .glyph:last-child:not(:first-child){rotate:180deg}
+@media(prefers-reduced-motion:reduce){
+ .control[aria-haspopup=menu] .glyph:last-child:not(:first-child){transition:none}
+}
 .layers{width:auto;padding:6px}
 .segments{display:flex;align-items:stretch;background:#07162888;padding:3px;border:1px solid #cdefff19;border-radius:11px;min-height:39px;flex-shrink:0}
 .segment{flex:1;position:relative;border-radius:8px;color:#c9d9e6;transition:color .2s}
