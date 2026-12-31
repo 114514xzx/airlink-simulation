@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 40" width="48" height="40" role="img" aria-labelledby="name">
+  <title id="name">Airlink 翼路智联</title>
+  <defs>
+    <linearGradient id="wing" x2="1" y2="1">
+      <stop stop-color="#18bda1"/><stop offset="1" stop-color="#008678"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#wing)" d="M1 29 18 4h11L12 29zM14 35 35 4h11L25 35z"/>
+  <path fill="#037970" d="M30 35 45 13l2 12-7 10z"/>
+</svg>

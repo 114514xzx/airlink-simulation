@@ -1,93 +1,111 @@
-# 翼路智联 · 车机协同仿真平台
+<h1 align="center">
+  <a name="airlink-top" id="airlink-top"></a>
+  <img src="./assets/readme/airlink.svg" width="48" alt="Airlink 标志" valign="middle" />
+  翼路智联 Airlink
+</h1>
 
-如使用压缩包，请先解压，再用 Chrome 或 Edge 双击打开根目录的 **`index.html`**。`dist/index.html` 是相同的独立网页，带到赛场时任选一个 HTML 文件复制即可。示例街道、字体、车辆和三机风压模型都在文件中。在线地图、自动算路与当地风况需要联网。
+<p align="center">
+  <a href="./src/City.jsx" title="查看 React 仿真界面"><img src="./assets/readme/react.svg" alt="React 仿真界面源码" /></a>
+  <a href="./src/cityMap.js" title="查看 Leaflet 地图绘制"><img src="./assets/readme/leaflet.svg" alt="Leaflet 地图源码" /></a>
+  <a href="./src/pressureScene.js" title="查看 Three.js 风压模型"><img src="./assets/readme/three.svg" alt="Three.js 风压场景源码" /></a>
+  <a href="./vite.config.js" title="查看 Vite 单文件构建"><img src="./assets/readme/vite.svg" alt="Vite 构建配置" /></a>
+</p>
 
-## 首次设置
+<p align="center">
+  <a href="https://github.com/114514xzx/airlink-simulation/archive/refs/heads/main.zip"><strong>下载 ZIP</strong></a> ·
+  <a href="#快速开始">快速开始</a> ·
+  <a href="./docs/guide.md">使用指南</a> ·
+  <a href="./docs/simulation.md">仿真原理</a>
+</p>
 
-第一次在当前浏览器和地址打开时，会出现四步引导。点「开始设置」选择地图、预览外观，再选择进入「协同仿真」或「驿站与路线」。点击顶部已打勾的步骤可直接返回修改，也可以用「上一步」或 Esc 逐步返回。点「完成配置」保存。保存期间和配置完成页不能返回。欢迎页也可以直接跳过，沿用当前配置。
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="./assets/readme/handoff.svg" />
+    <img src="./assets/readme/handoff.gif" width="100%" alt="昙石驿站的三架橙色接替机提前出发。蓝色载货机离开车顶后，接替机降落，三个机位重新补满。" />
+  </picture>
+  <br />
+  <sub>昙石驿站交接轨迹，变速播放 · <a href="./assets/readme/handoff.svg">静态图</a> · <a href="./assets/readme/handover.png">仿真界面</a></sub>
+</p>
 
-保存成功后，三架无人机飞出屏幕，货车沿道路驶离。街区退场后，屏幕中央出现「配置完成」和七彩按钮，彩带从两侧扬起。地图就绪时，点七彩流光的「进入主页」，按钮短暂停顿后变成透明开口，向屏幕中心扩展，露出已加载的地图和控制面板。开启「减弱动态效果」后会跳过退场、彩带和扩散动画。
+## 为什么货车不用开到每一站？
 
-- 双击 HTML 可直接体验离线街道。需要在线地图时，双击「启动地图服务.cmd」，再选择腾讯或高德。已配置的密钥留空即可保留。引导只提交最终选中的地图来源，切换时不会删除另一组密钥。
-- 选择离线街道后，当前浏览器会记住该选择。要在本机服务中恢复在线地图，请到「设置 → 地图服务」选择来源并点「保存并重载」。
-- 在「外观与动效」里可以重新打开引导。重载会结束当前仿真，保留已有的集运中心、驿站和放飞射程。浏览器禁用本地存储时，下次打开会再次出现引导。
+在闽侯四站示例中，货车离昙石驿站还有 **1.2 公里** 时，车顶无人机就能带货直飞驿站，货车可以继续沿规划路线行驶。
 
-## 同城配送演示
+- **驿站提前接车。** 三架接替机（橙色）先飞向预计会合点。系统每个模拟秒根据车速、前方路况和风况更新一次预测。
+- **车顶三机送货。** 进入射程后，三架载货机（蓝色）各带一件货，同时飞向同一驿站。接替机靠近货车、确认机位空出后同步降落。
+- **驿站分户配送。** 载货机留站补电，随后各送一户，再返站充电。货车带着接替机继续为下一站送货，最后返回集运中心。
 
-没有保存布点时载入福州闽侯的四站示例。自定义布设支持其他城市。使用在线地图时请保持本机服务窗口开启。地图左上角可切换配送视角、管理图层或打开起飞风压。
+## 功能一览
 
-1. 点「布设驿站」或「驿站与路线」。在「站点布设」里点「集运中心」后点击地图，或用这一行右侧的「···」搜索城市和地点、输入 GCJ-02 纬度和经度。中心同时是出发和回场位置。分组标题右侧的「···」可以恢复示例或清空重布，清空只移除旧驿站。
-   - 点「新增驿站」连续点选，或点「搜索 / 坐标」逐个录入。点站名可移站，右侧「···」可编辑、定位和删除。按 Esc 退出布点，撤销键可恢复上次位置。点击「完成布点」或底部的自动算路按钮后，系统按射程和当前地图源规划回场路线。若集运中心已能覆盖全部驿站，货车原地轮换放飞，无需请求驾车服务。列表编号与地图一致，算路后按预计放飞顺序排列。
-   - 点分组标题可展开或收起。展开「飞行参数」调节射程、空速和风向，展开「路线信息」查看集运中心坐标、地图来源和请求次数。仿真页的车流与限速在「调度参数」中。
-   - 放飞射程可调至 250–5,000 米。蓝色虚线从首次进入射程处连到驿站。同一段道路可覆盖多个驿站。在线路线遇到明显绕行或漏站时，最多再算一轮。两轮均无可用路线时保留布点并提示原因。调整射程或改址后，请重新完成布设，以便跳过已无须经过的路段。腾讯配额限制（121）发生时可先继续编辑，配额恢复后再次完成布设。
-   - 同一浏览器和地址下保存中心、站址、射程。刷新只恢复布点，避免自动消耗驾车次数。回到起点与重置调度参数均保留布设。「恢复示例」恢复闽侯中心、四座示例站和默认射程。禁用浏览器本地存储时仅本次有效。
-2. 点「开始仿真」。车顶和每座驿站各有三架无人机。四站示例共 15 架。橙色三机按预测提前接车，车载蓝色三机进入射程后各带一件货，同时飞往同一驿站。接替的三架实达后同步降落，下站继续整组轮换。车头随路口转向，车顶三个圆点显示机位是否占用。
-3. 在「交通路况」里点「地图选段」，在环线上点选两端，或输入起止里程（km），选择车速上限并应用。可添加多段，重叠部分取较低上限，点 × 解除。往返重合的道路优先显示后续路况，可按里程区分去程与回程。已行驶为灰色，前方按模拟速度分为青绿（≥26 km/h）、橙色（14 至不足 26 km/h）和红色（低于 14 km/h）。调节车流、限速或点击车速曲线可对比预计会合时间和位置。
-4. 每次车顶起飞，右下角先显示本次三机离车的压差估算，上升结束后切换至车顶实时估算，在离车 36 个模拟秒后收起。点击机位或展开按钮查看详情，也可随时从地图上方的「起飞风压」进入。「驿站与路线」可手动设风，或点「当地风况」从 [Open-Meteo](https://open-meteo.com/) 一次性导入当前货车位置附近的 10 米模型风。导入失败或超过 8 m/s 时保留原参数。
-5. 三架载货机留站补电后，各向一户投送并返站充电。点站名查看三机编号、各户对应机号、电量和签收时间。点左侧序号定位。「车机交接」按整组降落计数，「到户签收」按实际投送计数。全部签收、送货机返站、货车带三机回中心后结束。
-6. 1× 时每秒推进约 18 个模拟秒，三机离车上升的前 5 个模拟秒按每秒 1.5 个模拟秒播放，后续风压图显示和车顶交接期间按每秒 4 个模拟秒播放。镜头跟随货车，驿站入户机的起飞、投送和返站不会改变取景。拖动、缩放或手动定位退出跟随，点击导航箭头恢复。回转键保留参数、路线和投递位置，重置调度参数保留站址和射程。再次仿真会生成新一批模拟住户。
+<table>
+<tr>
+<td width="50%" valign="top">
 
-### 三机起飞风压
+### 布站与算路
 
-- **车顶实时** 按当前实速、道路切线车头方向和环境风连续更新，曲线滚动显示最近 36 个模拟秒。可以暂停仿真，拖动风速和风向滑块对比同一位置的变化。调风同步修改地图飞行参数。点「数据说明」查看当前模式的估算依据和适用范围。车顶有空位时仍估算假设该机位放有无人机的压差。
-- **离车记录** 按站保存本轮各架机的编号、放飞时刻及随后 5 个模拟秒的实际模拟航向、相对来流与高度。放飞时继承货车速度，离车后使用本机编队的对地速度，未来的货车转弯不会修改已生成的记录。点击「放飞时刻」或拖动时间条后，换站会匹配最近的同一离车时刻。拖动记录或查看原算例时冻结地图时钟，回到实时或关闭详情后恢复。
-- **XFlow 原算例** 独立查看 DataCar 的 `3U_TAKEOFF_4M`，可逐帧查看 0–6 秒的 241 帧。来流沿 +X 轴，速度 13.89 m/s，+Y 向上。车头朝 −X，前中、左后、右后分别对应 U1、U2（Z = +1.2 m）、U3（Z = −1.2 m）。原始记录与城市调参互相独立。
-- 拖动模型转向，用加减按钮缩放。悬停机身可查看局部插值压力，可单独隐藏灰色货舱和桨叶。实时和离车记录共用 ±150 Pa 色标，原算例采用 ±250 Pa。超限只饱和颜色，悬停和数值范围不截断。
+<a href="./assets/readme/plan.png"><img src="./assets/readme/plan.png" width="100%" alt="闽侯示例地图上，环线从集运中心出发，蓝色虚线连接放飞点与四座驿站。" /></a>
 
-#### 实时估算方法和适用范围
+自选集运中心和驿站，调整放飞射程。一段路可以覆盖多站。所有站都在中心射程内时，货车原地放飞。
 
-1. 城市坐标向东、向南为正。按气象风向计算空气速度，从中减去货车或无人机速度，再投影到车尾方向和车身左侧方向。用这两个分量求相对来流速度 V 和偏角。正角表示风从右侧来，零度为正迎风。计算采用 [NASA 对相对速度的说明](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/relative-velocity/) 及[压力系数定义](https://sankar.gatech.edu/sites/default/files/Intro_to_Airfoils.pdf#page=16)，动压 q = ½ρV²，空气密度取 1.225 kg/m³。
-2. 纵向基准来自 4 米起飞算例。车顶使用规定上升开始时的场，离车后按当前模拟高度在 0–4 米之间查找并插值相邻两帧的压力系数。此处假设 5 个模拟秒匀速上升 4 米，原算例使用其自身的规定运动。数据选取由当前高度决定。
-3. `tools/xflow-wind.py` 读取 `3U_固定工况_导出/数据/四帧_切片与近壁压力CSV.zip`，使用标准间距的 0°、30°、60°、90° 四组工况，分别取 0.8、1.0、1.2、1.4 秒的近壁 Cp，核对 Cp 乘参考动压与原压力列。排除改变间距的 tight、wide。按 1:10 缩比和机位坐标匹配机身节点，最近四个样点按距离平方倒数加权，四帧平均后扣除对应 0° 值。
-4. 固定算例前二后一，起飞算例前一后二。设左前、右前、后中在同一机身节点的偏角增量为 L、R、B。用纵向排位和横向位置的一阶模型，将增量映射成前中 (L+R)/2、左后 B+(L−R)/2、右后 B−(L−R)/2。对相邻角度线性插值，另一侧来风则镜像横向节点并交换后排增量。90°–180° 缺少原算例，线性过渡到纵向镜像场，界面提示尾风近似。
-5. 每个节点的估计压差为 q 乘以纵向基准 Cp 与偏角增量之和。每机读数为 1,538 个节点的算术均值，范围和悬停值来自同一场。仅用于趋势对比。相对风速为零时该模型的来流压差为零，未分离旋翼独立诱导压差。大侧风受固定算例 Symmetric 侧边界与近机风速衰减影响。两组算例的比例、离顶间隙、机位不同，增量迁移、镜像和速度平方缩放均属近似，未做新工况 CFD 求解或验证，不用于判断安全起飞条件。
+</td>
+<td width="50%" valign="top">
 
-#### 原始起飞数据
+### 会合预测
 
-- 机身初始离车顶约 0.05 m，1–4 秒规定上升 4 m。原工况为粗网格定性试算，几何为全尺寸假设，每个等效风扇盘的 45 N 是输入。机身竖向力取自 `主体时序.csv` 的机身 Fy，不能视为整机升力。新增货舱和可见桨叶仅用于展示，算例未包含这些实体。
-- 导出脚本按 `保存帧索引.csv` 逐帧打开 HDF5，用 `Surface/Level` 和 `Surface/Index` 定位自适应网格，在每级用体素坐标对应 `Links/Info idx`。只保留全部边界链接都属于同一机身的近壁单元，材料编号为 1、6、11。静压来自 `Instantaneous/Volumetric/sp`，并与 `Surface/Cp × ½ρV²` 逐点交叉校验。原算例面板数字与曲线是这些单元的算术均值，非面积加权压力。静压范围为各自的采样极值。
-- 三架 STL 去除位置偏移后逐点核对，共用轻量化的 `UAV_body_no_blades.stl` 网格。扣除机位偏移和逐帧上升位移后，在各机自身的最近四个有效单元间按距离平方的倒数加权，映射到 1,538 个网格着色节点，打包精度为 0.1 Pa。表面悬停值按命中三角形插值。原始数据是近壁网格值，着色分辨率受原网格限制。
-- 离线数据已嵌入网页和 `assets/xflow-4m.json`、`assets/xflow-wind.json`。仅重新导出时需要完整 DataCar 目录与 Python 的 numpy、h5py、hdf5plugin。运行 `python tools/xflow-takeoff.py D:\Workspace\DataCar`，接着运行 `python tools/xflow-wind.py D:\Workspace\DataCar`，再运行 `npm run build`。用 `node tools/pressure-check.cjs` 和 `node tools/pressure-check.cjs --software` 验证两种渲染路径。
+<a href="./assets/readme/jam.png"><img src="./assets/readme/jam.png" width="100%" alt="拥堵场景中，货车前方路段标红，交通面板更新预计会合时间和距离。" /></a>
 
-### 同城算法与数据边界
+选一段路限速，或切换畅通、缓行和拥堵。暂停在同一时刻，对比接替机还要飞多远、多久能接到车。
 
-- `tools/city-data.py` 将 OpenFreeMap 发布的 OpenStreetMap 矢量数据转换成 `assets/city.json`，按 ODbL 1.0 提供。提取闽侯离线底图全域的普通主次道路和支路，共 3,247 条有向路段。算路仅使用可从中心到达且能返回的路段，排除高速、匝道、隧道、山间小径等。离线底图仍显示周围道路供辨认。矢量数据经简化，未核验实际道路转向限制、货车通行权和空域。
-- `src/cityNetwork.js` 将驿站视为放飞射程内可服务的区域。先按插入距离和交叉情况排序，再把途经点移到能缩短前后两段行程的位置，移除中心和沿途已能覆盖的站点。地图返回的驾车线若有绕行，系统会分别找出沿线首次进入和最后离开放飞范围附近的道路位置，组合成候选途经点，再交给同一个地图源算路。只有通过分段衔接、回场及全部驿站覆盖检查的完整路线才可发车，多个可行方案中采用里程较短的一个。首轮漏站时，第二轮会把对应途经点移向站内。算法不保证全局最短，单行道和合法掉头位置仍可能造成绕行。离线示例在内置普通道路图上用 Dijkstra 搜索覆盖各站并回到中心的路线。
-- `src/cityEngine.js` 按最大 0.25 模拟秒的步长推进行驶、飞行与充电。用当前车速、加减速、前方道路、车流和风速每个模拟秒更新一次会合预测，修改参数时立即重算。预计到会合点的时间与接替机航时之差降到 14 秒以内时提前放飞，实际距离小于 5 米且机位已腾出后才进入 12 秒随车降落。服务半径 580 米，住户随机生成在辖区陆地。能耗、机位操作、飞行路径和阈值均为软件仿真假设。
-- 车顶起飞的三架机在入站前共享编队中心和速度。地图将编队标记展开方便辨认，虚线连接模拟位置。起飞时继承货车速度，5 个模拟秒内过渡到进站飞行速度。将环境风矢量减去编队对地速度矢量，取模得水平相对风速 V。按 [NASA 动压公式](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/dynamic-pressure-2/) q = ½ρV² 实时估算，假设空气密度 ρ = 1.225 kg/m³。此动压用于上文的三机压差估算。
-- `src/City.jsx` 和 `src/cityMap.js` 在同一地图上处理布设、播放和机队详情。腾讯和高德底图均使用 GCJ-02，离线街道使用 WGS84。点「搜索」会提交地点关键词。布设、移动地图、调参和交接预测均不请求驾车服务。完成布设时将中心和算法生成的途经点提交给本机服务。每段最多 8 个途经点，较长行程自动分段。每次完成布设最多规划两轮，每轮按实际段数请求，若第二轮失败则保留首轮已验证的路线。请求避开高速，检查分段衔接、各站射程和中心出入口。中心位于园区时允许道路出入口距选址 200 米以内。服务返回的道路流速可用于计算车速，后续车流为可调模拟值。未接入持续的实车或交通流量数据。
-- `npm test` 运行调度与服务单测。构建后运行 `node tools/city-check.cjs` 做 Edge 全流程验收，运行 `node tools/stations-check.cjs` 验证从清空重布到回场的流程。两项均可加 `--sdk` 使用当前地图源的真实底图。测试以模拟响应检查驾车成功和 121 回退，不消耗真实驾车次数。
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
 
-## 设置与地图服务
+### 交接与签收
 
-- 顶栏右侧齿轮打开设置。左侧悬浮栏停留时展开，移开后收起。手机端使用底部导航。按 Ctrl+K 搜索设置，Esc 返回。打开设置时仿真时钟暂停。
-- 「地图服务」中选择地图来源，填写对应的凭据，点「保存并重载」。页面会重置运行状态，已保存的中心和站址会保留。切换来源不会清除另一组 Key。原来的「启动腾讯地图.cmd」仍可启动同一服务。直接打开 HTML 可使用离线示例，在线服务需要本机启动器。
-- 「外观与动效」支持玻璃背景模糊、跟随高光及减弱动效。这些更改立即生效，在当前浏览器保存。「关于」提供产品图标、开发者、项目主页、说明与反馈入口。
-- 高德使用 [Web 端 JS API](https://lbs.amap.com/api/jsapi-v2/guide/abc/load) 加载底图，[安全密钥由本机代理附加](https://lbs.amap.com/api/jsapi-v2/guide/abc/jscode)。[搜索](https://lbs.amap.com/api/webservice/guide/api/newpoisearch) 和 [驾车规划](https://lbs.amap.com/api/webservice/guide/api/newroute) 使用独立的 Web 服务 Key。高德返回 10001 或 10009 时检查 Key 和应用类型，10003 时检查配额。
-- 「已配置」仅表示本地已存值。未修改的输入会保留原值，点输入框的叉号可清除该项，保存前可以撤销。配置文件 `map-settings.local.json` 以明文保存在项目根目录，优先于环境变量。请勿共享该文件或 `.env.local`。浏览器加载地图需要 JS Key，设置接口仅返回各项的配置状态，服务端密钥不传给浏览器。
+<a href="./assets/readme/handover.png"><img src="./assets/readme/handover.png" width="100%" alt="昙石驿站的橙色三机正在降落，蓝色三机已离车，车顶暂时空出三个机位。" /></a>
 
-## 地图凭据与故障处理
+观察车顶机位从 3 变成 0，再回到 3。点开驿站，查看每户对应的无人机、剩余电量和签收时间。
 
-- 兼容根目录 `.env.local` 中的 `TENCENT_MAP_KEY` 和 `TENCENT_MAP_SECRET`。如有单独的 Web 服务 Key，可在设置中填写或用 `TENCENT_WEB_KEY` 指定。默认地图源为腾讯，也可通过 `AIRLINK_MAP_SOURCE=amap` 配合 `AMAP_JS_KEY`、`AMAP_SECURITY_CODE` 和 `AMAP_WEB_KEY` 使用高德。发行压缩包不含本机配置，换电脑需重新填写。
-- 腾讯返回 199 时检查 WebService API 权限，返回 121 时检查当日调用额度。展开「驿站与路线 → 路线信息」可查看本机请求次数。
+</td>
+<td width="50%" valign="top">
 
-## 项目维护
+### 三机风压
 
-开发环境使用 Node.js 24。在当前目录执行 `npm ci`、`npm run dev`，通过终端给出的地址预览。开发模板为 `src/index.html`。运行 `npm test` 验证调度逻辑，`npm run build` 同步生成根目录和 `dist/` 中的两个独立网页，请勿直接修改生成文件。若更新第三方依赖，请先执行 `node tools/notices.cjs` 再构建。
+<a href="./assets/readme/xflow.png"><img src="./assets/readme/xflow.png" width="100%" alt="XFlow 原算例的三架无人机以颜色显示机身静压，底部曲线对应三个机位。" /></a>
 
-- 执行 `npm ci --prefix tools` 安装浏览器检查依赖。用 `node tools/entry-check.cjs` 检查两个离线入口、书签、刷新和播放暂停。
-- 用 `node tools/oobe-check.cjs` 检查首次设置、返回与跳过、保存失败重试、重新打开、不同屏幕尺寸和减弱动态效果。地图服务均使用模拟响应。
-- `src/engine.js` 提供风向、坐标及时间计算，`src/trip.js` 负责地图坐标转换，`src/camera.js` 按货车和交接机位置计算跟随视角。
-- `src/main.jsx` 组织仿真视图，`src/controls.jsx` 用 Motion 的 HTML 元素、原生范围输入与对话框组合控件。顶栏采用一体式胶囊，外框与选中背景两端均为半圆，内边距 4px。选中背景、按钮回弹、地图工具栏放大和侧栏切换使用弹簧过渡，方向键与 Home、End 可切换视图。面板、涟漪按钮、数字和入场过渡使用 `src/magicui/`，针对离线样式和动态参数做了适配。
-- 在「交通路况」中悬停曲线查看车流与模拟车速，点击曲线可设定流量。用 `node tools/motion-check.cjs` 检查这些交互、菜单和对话框。
-- 同城配送、交通路况、驿站与路线及详情窗口的分组支持点击标题或聚焦后按 Enter、空格展开与收起。地图上的侧栏、顶栏和工具面板共用当前主题的播放栏材质。在「设置 → 外观与动效」可调节背景模糊和跟随高光。
-- 构建后运行 `node tools/sidebar-check.cjs` 检查布站列表和键盘菜单，运行 `node tools/interface-check.cjs` 检查玻璃材质、高光跟随与开关、滚动条闪动、跨页面折叠、手机工具栏和风压布局。两项均使用本地页面。
-- `assets/` 内置路网、模型、风压样本、图标和字体子集。构建不需要 Python 或 Blender。可通过 `tools/city-data.py`、`tools/vehicles.py` 和 `tools/fonts.py` 分别重新生成街道数据、车辆图片和字体子集。
+旋转三维模型，对比前中、左后、右后三处的机身压差。调风向看实时估算，或逐帧回看 XFlow 原算例。
 
-## 数据与组件来源
+</td>
+</tr>
+</table>
 
-- [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)（ODbL），[OpenFreeMap](https://openfreemap.org/quick_start/) 与 [© OpenMapTiles](https://openmaptiles.org/)。离线街道与地名数据位于 `assets/city.json`，按 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 提供。
-- [Open-Meteo](https://open-meteo.com/) 模型天气数据，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 标注，导入后风速保留一位小数。
-- 界面使用 [Magic UI](https://github.com/magicuidesign/magicui/tree/3b75c0bc973ffd6d9b04701d5801f1dfe702e59a/apps/www/registry/magicui)、[Motion](https://github.com/motiondivision/motion)、[Sonner](https://github.com/emilkowalski/sonner)、[Recharts](https://github.com/recharts/recharts)。Leaflet 和 Three.js 分别负责地图和三维场景。Lucide SVG 图标、Manrope 与 Noto Sans SC 字体及依赖许可见 `THIRD_PARTY_NOTICES.txt`，请保留说明。
-- [Animate UI](https://animate-ui.com/docs) 提供开关、列表滑动高亮、搜索结果自动展开、状态文字切换和加载文字动效。`src/iconMotion.jsx` 把图标动画绑定到整个按钮，复用离线 SVG 的笔画。构建后可运行 `node tools/animate-ui-check.cjs` 检查鼠标、键盘、触屏和减弱动态效果。
-- [NumberFlow](https://github.com/barvian/number-flow) 负责里程、交接、签收和调度参数等数值的逐位滚动。车速和三机压差使用更短的过渡。系统或应用开启「减弱动态效果」时直接显示当前数字。构建后可运行 `node tools/number-flow-check.cjs` 检查滚动、快速调节和无动画显示。
+## 快速开始
+
+### 直接运行离线示例
+
+1. [下载项目 ZIP](https://github.com/114514xzx/airlink-simulation/archive/refs/heads/main.zip) 并解压，用 Chrome 或 Edge 打开根目录的 **`index.html`**。无需安装依赖或填写地图 Key。
+2. 首次打开时点 **跳过设置**，再点 **开始仿真**。默认示例有 1 辆货车、4 座驿站、15 架无人机和 12 户模拟住户。
+3. 看到「三机接车中」时暂停，进入 **交通路况 → 交接预测**。切换「畅通」和「拥堵」，观察预计会合时间怎样变化。
+
+### 在自己的城市布站
+
+先安装 Node.js 24。Windows 用户可以双击 **`启动地图服务.cmd`** 并保持窗口开启。也可以在项目根目录运行以下命令，打开终端显示的本机地址。
+
+```sh
+node tools/tencent.cjs
+```
+
+在 **设置 → 地图服务** 选择腾讯地图或高德地图，填写对应的 Key，点「保存并重载」。进入 **驿站与路线**，设置集运中心并添加驿站，点「自动算路」生成回场路线。[查看地图配置与故障处理 →](./docs/guide.md#地图服务)
+
+## 数据与隐私
+
+- **仿真范围**　住户、交通变化和飞行过程由软件模拟。实时风压按 XFlow 样本插值估算，只用于比较趋势，不能据此判断实际飞行安全。
+- **本机配置**　布点和外观保存在当前浏览器。地图凭据以明文保存在本机，请勿分享 `map-settings.local.json` 或 `.env.local`。
+- **联网请求**　在线底图、地点搜索和驾车规划使用所选地图服务。点击「当地风况」会将模拟货车所在位置发送给 [Open-Meteo](https://open-meteo.com/) 获取模型风速和风向。
+
+离线地图与动图底图来自 [© OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)（[ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)）、[OpenFreeMap](https://openfreemap.org/) 和 [© OpenMapTiles](https://openmaptiles.org/)。天气数据按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 使用。
+
+[使用指南](./docs/guide.md) · [算路、交接与 XFlow 方法](./docs/simulation.md) · [开发与验证](./docs/development.md) · [第三方许可](./THIRD_PARTY_NOTICES.txt) · [反馈问题](https://github.com/114514xzx/airlink-simulation/issues)
+
+<a href="#airlink-top" title="返回顶部"><img src="./assets/readme/return.svg" width="100%" alt="返回顶部" /></a>

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="854" height="105" viewBox="0 0 854 105" role="img" aria-labelledby="title">
+  <title id="title">返回顶部</title>
+  <!-- Capsule Render · waving / footer · static paths for offline and reduced motion -->
+  <defs>
+    <linearGradient id="linear" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#126290"/>
+      <stop offset="54%" stop-color="#00877F"/>
+      <stop offset="100%" stop-color="#30C7A2"/>
+      </linearGradient>
+    <clipPath id="bounds"><rect width="854" height="105" rx="14"/></clipPath>
+  </defs>
+  <g clip-path="url(#bounds)">
+    <g transform="rotate(180 427 52.5)" fill="url(#linear)">
+      <path d="M0 0L 0 70Q 213.5 40 427 70T 854 35L 854 0 Z" opacity=".17"/>
+      <path d="M0 0L 0 40Q 213.5 85 427 55T 854 65L 854 0 Z" opacity=".38"/>
+      <path d="M0 0L 0 25Q 213.5 65 427 35T 854 60L 854 0 Z" opacity=".87"/>
+    </g>
+    <path d="M68 72C182 15 257 99 397 50M457 50C579 6 660 104 786 50" fill="none" stroke="url(#linear)" stroke-width="2.5" stroke-dasharray="5 8" stroke-linecap="round"/>
+    <g stroke="white" stroke-width="2.5">
+      <circle cx="68" cy="72" r="6.5" fill="#087f77"/>
+      <circle cx="786" cy="50" r="6.5" fill="#146991"/>
+      <circle cx="427" cy="50" r="26" fill="#007a70"/>
+    </g>
+    <path d="M417 47L427 38L437 47M417 59L427 50L437 59" stroke="white" stroke-linecap="round" stroke-linejoin="round" stroke-width="4" fill="none"/>
+  </g>
+</svg>
