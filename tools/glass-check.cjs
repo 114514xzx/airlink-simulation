@@ -8,6 +8,7 @@ const assert=require('node:assert/strict')
   const browser=await chromium.launch({channel:'msedge',headless:true})
   try{
     const page=await browser.newPage({viewport:{width:1440,height:900},offline:true})
+    await require('./returning-user.cjs')(page)
     await page.goto(pathToFileURL(resolve('index.html')).href)
     await page.locator('.geo.leaflet-container').waitFor()
     await page.addStyleTag({content:`

@@ -5,6 +5,7 @@ const path=require('node:path')
  const browser=await chromium.launch({channel:'chrome',headless:true})
  try{
  const page=await browser.newPage()
+ await require('./returning-user.cjs')(page)
  page.on('console',msg=>{if(msg.type()!=='debug')console.log(msg.type(),msg.text().slice(0,200))})
  page.on('pageerror',e=>console.log(e))
  await page.context().setOffline(true)

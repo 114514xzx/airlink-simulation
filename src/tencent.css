@@ -30,8 +30,8 @@ body:has(.shell.tencent){
 }
 .tencent header .brand svg,.tencent header .head-tools svg{filter:none}
 .tencent .brand svg>path:last-child{fill:#037970}
-.tencent #wing stop:first-child{stop-color:#18bda1}
-.tencent #wing stop:last-child{stop-color:#008678}
+.tencent .wing stop:first-child{stop-color:#18bda1}
+.tencent .wing stop:last-child{stop-color:#008678}
 .tencent .brand>span,.tencent .status{color:#354c5d;border-color:#23486040}
 .tencent .status i{box-shadow:0 0 0 4px #0da89518}
 .tencent .head-tools .icon-only{color:#1d3a4b}

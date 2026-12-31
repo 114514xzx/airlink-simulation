@@ -7,6 +7,7 @@ async function verify(cpu){
   const errors=[]
   try{
     const page=await browser.newPage({offline:true,viewport:{width:1280,height:720}})
+    await require('./returning-user.cjs')(page)
     page.setDefaultTimeout(6000)
     page.on('pageerror',e=>{errors.push(e.message);console.log(e.stack?.slice(0,380))})
     page.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,200))})

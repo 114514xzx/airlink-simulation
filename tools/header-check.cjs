@@ -4,6 +4,7 @@ const file=require('node:url').pathToFileURL(require('node:path').resolve('dist/
  const browser=await chromium.launch({channel:'msedge',headless:true})
  try{
    const page=await browser.newPage({offline:true})
+   await require('./returning-user.cjs')(page)
    const errors=[]
    page.on('pageerror',e=>errors.push(e.message))
    for(const [width,height] of [[894,620],[375,812],[768,720],[1366,768],[1440,900]]){

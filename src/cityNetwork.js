@@ -103,6 +103,12 @@ const roads=vertices.map(v=>returns.has(v)?v.edges.filter(e=>returns.has(e.end))
 export function depotCovers(stations,p){
   return stations.length>0&&stations.every(st=>metres(st.xy,p.center||hub.xy)<=p.range)
 }
+// A saved custom layout needs a new driving route unless all stations
+// can be served from the depot. The bundled example includes its roads.
+export function canStartCity(p,locations){
+  return depotCovers(locations,p)||(metres(p.center,hub.xy)<.1&&locations.length===sites.length&&
+    locations.every((q,i)=>metres(q.xy,sites[i].xy)<.1))
+}
 function atDepot(p){
   return {stationary:true,source:'中心放飞',path:[],length:0,at:()=>p.center||hub.xy}
 }

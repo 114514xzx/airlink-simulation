@@ -1,4 +1,11 @@
-export const online=location.protocol==='http:'&&location.hostname==='127.0.0.1'
+export const localService=location.protocol==='http:'&&location.hostname==='127.0.0.1'
+const offlineKey='airlink.offline.v1'
+export let online=localService
+try{if(localStorage.getItem(offlineKey)==='1')online=false}catch{}
+export function setOfflineMap(offline){
+  online=localService&&!offline
+  if(localService)try{localStorage.setItem(offlineKey,offline?'1':'0')}catch{}
+}
 const cache=new Map()
 let browser=null,loading
 export let mapName='腾讯'
@@ -11,7 +18,7 @@ export async function api(name,body={}){
   if(cached&&cache.get(id)?.until>Date.now())return cache.get(id).result
   const result=await fetch('/api/'+name,{
     method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),
-    signal:AbortSignal.timeout(name==='map'?3500:35000)
+    signal:AbortSignal.timeout(name==='map'||name==='settings'?3500:35000)
   }).then(r=>r.json()).catch(()=>{throw Error('请双击「启动地图服务.cmd」开启在线服务')})
   if(result.error)throw Error(result.error.includes('121')?'腾讯今日配额已用尽（121）':result.error)
   if(cached)cache.set(id,{until:Date.now()+1800000,result})

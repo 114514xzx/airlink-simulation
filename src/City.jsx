@@ -11,13 +11,13 @@ import {bays} from './xflow'
 import {StationEditor,loadLayout,saveLayout,nextName} from './StationEditor'
 import {TruckGlyph,JamEditor} from './cityWidgets'
 import {SpeedCurve} from './instruments'
-import {Symbols,CloudDownload,MapPinned,Route,MapPin,Layers,Check,Package,Drone,House,Warehouse,ChevronDown,ChevronRight,Radio,RotateCcw,Play,Pause,Navigation,LocateFixed,Plus,Minus,Radar,Wind,Gauge,BatteryCharging,CheckCircle2,Car,ArrowUp} from './icons'
+import {CloudDownload,MapPinned,Route,MapPin,Layers,Check,Package,Drone,House,Warehouse,ChevronDown,ChevronRight,Radio,RotateCcw,Play,Pause,Navigation,LocateFixed,Plus,Minus,Radar,Wind,Gauge,BatteryCharging,CheckCircle2,Car,ArrowUp} from './icons'
 import {stamp,dirs,toLL} from './engine'
 import {localPoint} from './trip'
 import {settingsVisible} from './uiPreferences'
 import {api,online,mapName} from './mapSources'
 import {cityMap} from './cityMap'
-import {defaultsCity,hub,sites,rangeLimits,depotCovers,traffic,metres,drivingLegs,driveCircuit,snapMileage,roadColors} from './cityNetwork'
+import {defaultsCity,canStartCity,rangeLimits,depotCovers,traffic,metres,drivingLegs,driveCircuit,snapMileage,roadColors} from './cityNetwork'
 import {activeFlights,city,planCity,draftCity,cityPace,refreshPressure,climbSeconds,delivered,depart,phases,predict,snapshotCity,status,stepCity} from './cityEngine'
 import truck from '../assets/truck.png'
 import incoming from '../assets/u1.png'
@@ -113,8 +113,7 @@ function FlowPanel({s,p,update,draft,edit,busy}){
     </SideGroup>
   </>
 }
-const sampleLayout=(p,locations)=>metres(p.center,hub.xy)<.1&&locations.length===sites.length&&locations.every((q,i)=>metres(q.xy,sites[i].xy)<.1)
-const layoutState=(p,locations,seed)=>sampleLayout(p,locations)||depotCovers(locations,p)?planCity(p,locations,seed):
+const layoutState=(p,locations,seed)=>canStartCity(p,locations)?planCity(p,locations,seed):
   draftCity(p,locations,seed,locations.length?undefined:'请添加驿站再完成布设')
 function Planner({s,p,update,editing,setEditing,request,busy,source,usage,checkUsage,change,locations,apply,undo,locate}){
   const locked=s.phase!=='ready'
@@ -304,13 +303,13 @@ function Details({s,dialog,close,locate,p}){
   </>
 }
 
-export default function City(){
+export default function City({startPlanning=false,ref,inert,onReady}){
   const reduced=useReducedMotion()
   const [layout]=useState(loadLayout)
   const [p,setP]=useState(()=>({...defaultsCity,range:layout.range,center:layout.center}))
   const [s,setS]=useState(()=>layoutState(p,layout.locations))
   const [layers,setLayers]=useState({lines:true,zones:true,range:false})
-  const [tab,setTab]=useState(s.issue?'plan':'main'),[dialog,open]=useState(null)
+  const [tab,setTab]=useState(startPlanning||s.issue?'plan':'main'),[dialog,open]=useState(null)
   const [editing,markEditing]=useState(null),[following,onFollow]=useState(false)
   const [source,setSource]=useState('加载地图中'),[busy,setBusy]=useState(false),[usage,setUsage]=useState(null)
   const [draft,setDraft]=useState(null)
@@ -444,7 +443,7 @@ export default function City(){
     try{setUsage(await api('usage'))}catch(e){toast.warning(e.message)}
   }
   useEffect(()=>{
-    const controller=engine.current=cityMap(el.current,canvas.current,live,refs,setSource)
+    const controller=engine.current=cityMap(el.current,canvas.current,live,refs,setSource,onReady)
     let previous=performance.now(),last=0,frame
     function animate(now){
       const dt=Math.min(.12,(now-previous)/1000)
@@ -462,8 +461,7 @@ export default function City(){
     window.addEventListener('keydown',esc)
     return ()=>{cancelAnimationFrame(frame);controller.destroy();window.removeEventListener('keydown',esc)}
   },[])
-  return <div className="shell tencent city" onPointerMove={reduced?undefined:reflectLight}>
-    <Symbols/>
+  return <div ref={ref} inert={inert} className="shell tencent city" onPointerMove={reduced?undefined:reflectLight}>
     <Toaster theme="light" position="top-center" offset={75} duration={2400} visibleToasts={2} toastOptions={{className:'air-toast'}}/>
     <Header {...{tab,open,change,tabs}} subtitle="同城车机协同仿真"/>
     <main>

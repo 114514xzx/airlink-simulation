@@ -1,6 +1,16 @@
 import {useSyncExternalStore} from 'react'
 
 const key='airlink.appearance.v1'
+const setupKey='airlink.setup.v1'
+export function needsSetup(){
+  try{return localStorage.getItem(setupKey)!=='done'}catch{return true}
+}
+export function markSetup(done){
+  try{
+    if(done)localStorage.setItem(setupKey,'done')
+    else localStorage.removeItem(setupKey)
+  }catch{/* With storage disabled the current session still works. */}
+}
 export const standardLook={blur:28,glint:true,reduce:false}
 let look=standardLook
 try{
@@ -16,9 +26,9 @@ function reflect(){
 }
 reflect()
 const listeners=new Set()
-export function changeLook(values){
+export function changeLook(values,persist=true){
   look={...look,...values}
-  try{localStorage.setItem(key,JSON.stringify(look))}catch{}
+  if(persist)try{localStorage.setItem(key,JSON.stringify(look))}catch{}
   reflect()
   for(const listener of listeners)listener()
 }

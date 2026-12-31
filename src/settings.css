@@ -93,6 +93,9 @@ dialog.prefs-dialog::backdrop{background:#0b274b24}
 .prefs-blur .slide{margin:0}
 .prefs-blur .rail{background:#63889733}
 .prefs-blur .rail>div{background:var(--mint)}
+.prefs-dialog .replay-row{align-items:center;flex-direction:row;gap:12px;padding:10px 4px}
+.prefs-dialog .replay-row .control{min-height:44px;background:var(--paper);color:var(--mint)}
+.prefs-dialog .replay-row small{display:block}
 .prefs-dialog .toggle:not([aria-checked=true]){background:#8399a7}
 .prefs-dialog .product{text-align:center;padding:3px 0 19px}
 .prefs-dialog .app-mark{display:grid;place-items:center;width:92px;height:92px;margin:0 auto 17px;border-radius:27px;background:linear-gradient(145deg,#24cfb1,#008c7b 50%,#005d60);box-shadow:inset 0 1.5px 2px #ffffffb8,0 16px 25px -10px #00786c66}

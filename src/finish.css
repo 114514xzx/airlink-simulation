@@ -1,0 +1,149 @@
+/* The simulation is already laid out below the celebration. Do not
+   introduce a document scrollbar (or allow a scroll) during the move. */
+html:has(.setup){overflow:hidden}
+.setup-exit-road{display:none}
+.setup-town{transform-origin:400px 405px}
+.setup[data-step=depart]{overflow:hidden}
+.setup[data-step=depart] .setup-exit-road{display:inline}
+.setup[data-step=depart] .setup-art *{animation-play-state:paused}
+.setup[data-step=depart] .setup-head,.setup[data-step=done] .setup-head{grid-template-rows:minmax(46px,auto)}
+.setup[data-launching=true]{overflow:hidden;pointer-events:none}
+/* Balance the header with an equal empty row below the message. */
+.setup[data-step=done] .setup-frame{z-index:1;display:grid;height:100%;grid-template-rows:1fr auto 1fr}
+.setup[data-step=done] .setup-head{align-self:start}
+.setup[data-step=done] .setup-stage{margin:0;justify-content:center;padding-block:8px}
+.finish-confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;mask-image:linear-gradient(transparent,#000 15%)}
+.finish-panel{width:min(100%,560px);text-align:center;isolation:isolate}
+.finish-message,.finish-action,.finish-seal{margin-inline:auto}
+.finish-message{position:relative}
+.finish-message:before{content:"";position:absolute;inset:-24% -6% -38%;background:radial-gradient(ellipse,#f4fcfcf5 8%,#f1fcff85 52%,transparent 72%);z-index:-1}
+.finish-seal{
+  display:grid;place-items:center;color:white;width:64px;height:64px;border-radius:50%;
+  background:radial-gradient(ellipse 55% 34% at 35% 6%,#ffffff8a,transparent),
+    linear-gradient(154deg,#41dfb6,#03ae97 45%,#04796e 88%,#36e0bd);
+  box-shadow:inset 0 2px 3px #fffd,inset 0 -2px 2px #8ceddd,0 0 0 6px #ffffff9e,0 0 0 7px #49c6b349,0 10px 28px #006f6229;
+}
+.finish-message h1{font-size:clamp(50px,4.9vw,80px);font-weight:810;line-height:1.22;letter-spacing:.01em;margin:26px 0 14px}
+.finish-message p{font-size:clamp(16px,1.45vw,21px);color:var(--secondary);font-weight:540;line-height:1.65}
+.finish-action{
+  --rainbow:#ff467d,#ff8744,#ffea66,#46ef96,#38d7ff,#5975ff,#b372ff;
+  --spectrum:linear-gradient(102deg,var(--rainbow),var(--rainbow),#ff467d);
+  position:relative;width:min(100%,310px);margin-top:clamp(30px,5vh,54px);isolation:isolate;
+}
+@media(prefers-reduced-motion:no-preference){
+  :root:not([data-reduced]) .setup[data-paused=false] .finish-action{animation:prism-in .64s ease-out both}
+  /* Hold the entrance spring at the exact frame measured for the opening. */
+  :root:not([data-reduced]) .setup[data-launching=true] .finish-action{animation-play-state:paused}
+}
+@keyframes prism-in{
+  0%,19%{transform:translateY(20px) scale(.7);opacity:0}
+  51%{transform:translateY(-4px) scale(1.065);opacity:1}
+  72%{transform:translateY(1px) scale(.985)}
+  87%{transform:scale(1.006)}
+  100%{transform:none;opacity:1}
+}
+.prism-hit,.prism{position:relative;width:100%;border-radius:100px}
+.reveal-mist{
+  position:fixed;inset:0;z-index:4999;pointer-events:none;
+  background:linear-gradient(115deg,#e4f9f5,#e4f4ff 55%,#defff5);
+}
+.prism{
+  display:block;height:80px;isolation:isolate;color:#102541;perspective:750px;
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation;
+}
+.prism:disabled{opacity:1;cursor:progress}
+.setup .prism:focus-visible{outline-offset:9px}
+/* A coloured caustic underneath, then a curved high light, a spectrum
+   that moves behind the lens and a second pass for pointer reflections. */
+.prism:before,.prism:after,.prism-film:before{
+  content:"";position:absolute;background-image:var(--spectrum);background-size:200% 100%;
+  animation:prism-flow 5.6s linear infinite alternate;
+}
+.prism:before{
+  inset:8px -1px -11px;z-index:-1;filter:blur(17px);opacity:.63;
+  border-radius:inherit;transition:opacity .24s,transform .36s;
+}
+.prism:after{
+  left:7%;right:7%;height:56%;top:106%;border-radius:inherit;filter:blur(7px);
+  transform:scaleY(-1);mask-image:linear-gradient(transparent,#0005);z-index:-2;
+}
+.prism-body{
+  display:grid;position:absolute;inset:0;place-items:center;isolation:isolate;overflow:hidden;
+  border-radius:inherit;background:white;transform:rotateX(var(--tilt-x,0deg)) rotateY(var(--tilt-y,0deg));
+  box-shadow:0 3px 3px #25455728,0 10px 24px -12px #192e5540,0 0 0 2px #fff9;
+  transition:transform .28s cubic-bezier(.17,1.4,.36,1),box-shadow .26s;
+}
+.prism-film,.prism-shine{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none}
+.prism-film:before{inset:-2%;filter:saturate(1.26);animation-duration:6.2s}
+.prism-film:after{
+  content:"";position:absolute;inset:3px;border-radius:inherit;
+  background:radial-gradient(ellipse 51% 70% at 50% 46%,#ffffffed,#ffffff7a 55%,transparent 90%),
+    linear-gradient(178deg,#fffd,#ffffff4f 31%,#ffffff24 54%,#fff2 76%,#fff8);
+  box-shadow:inset 0 3px 2px #fff,inset 0 -4px 6px #ffffff97,inset 0 -7px 8px -6px #20366d73,inset 3px 0 5px #fff9;
+}
+.prism-shine{
+  background:radial-gradient(ellipse 68px 54px at var(--spec-x,24%) var(--spec-y,15%),#fff9,transparent),
+    linear-gradient(175deg,transparent 0 80%,#fffb 96%,#ffffff28);
+  box-shadow:inset 0 0 0 1px #ffffffed,inset 0 4px 2px -1px #fff9,inset 0 -2px 3px #fff;
+}
+.prism-shine:before{
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(116deg,transparent 32%,#fff4 39%,#fffb 44%,#fff2 50%,transparent 52%,#fffa 54%,transparent 58%);
+  animation:prism-sweep 3.3s cubic-bezier(.42,0,.22,1) infinite;
+}
+.prism-shine:after{content:"";position:absolute;inset:4px 10px 52%;border-radius:70px 70px 80% 20% / 75px 75px 27px 12px;background:linear-gradient(#ffffffb5,#ffffff12)}
+.prism-caption{
+  position:relative;display:flex;gap:18px;align-items:center;justify-content:center;
+  font-size:22px;font-weight:780;letter-spacing:.06em;text-shadow:0 1px 3px white;
+}
+.prism-caption svg{transition:transform .32s cubic-bezier(.2,1.7,.38,1)}
+.prism i{
+  position:absolute;left:15%;top:-12px;width:28px;height:28px;
+  background:white;clip-path:polygon(50% 0,58% 41%,100% 50%,58% 58%,50% 100%,42% 58%,0 50%,42% 41%);
+  animation:prism-star 2.5s ease-in-out infinite;
+}
+.prism i:last-child{top:auto;left:auto;right:14%;bottom:-7px;width:20px;height:20px;animation-delay:-1.25s}
+@keyframes prism-flow{to{background-position:100% 50%}}
+@keyframes prism-sweep{0%{transform:translateX(-74%)}65%,100%{transform:translateX(80%)}}
+@keyframes prism-star{0%,100%{transform:scale(.3) rotate(-30deg);opacity:.5}50%{transform:scale(1.17) rotate(28deg);opacity:1}}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  :root:not([data-reduced]) .prism:enabled:hover .prism-body{transform:translateY(-3px) rotateX(var(--tilt-x,0deg)) rotateY(var(--tilt-y,0deg)) scale(1.038)}
+  .prism:enabled:hover:before{opacity:.88;transform:scale(1.08)}
+  .prism:enabled:hover .prism-caption svg{transform:translateX(5px)}
+}
+.prism:enabled:active .prism-body{scale:.97;transition-duration:.06s}
+.setup[data-paused=true] .prism *,.setup[data-paused=true] .prism *::before,.setup[data-paused=true] .prism::before,.setup[data-paused=true] .prism::after{animation-play-state:paused}
+.setup[data-launching=true] .prism-body{transition:none}
+.setup[data-launching=true] :is(.prism *,.prism *::before,.prism::before,.prism::after){animation-play-state:paused}
+@media(max-width:900px){
+  .finish-message h1{font-size:clamp(38px,7vw,56px);margin:16px 0 10px}
+  .finish-seal{width:44px;height:44px}
+  .finish-seal svg{width:24px}
+  .finish-action{width:min(90%,270px);margin-top:26px}
+  .prism{height:68px}
+  .prism-caption{font-size:20px}
+}
+@media(max-width:600px){
+  .setup[data-step=done] .setup-frame{padding-bottom:max(13px,env(safe-area-inset-bottom))}
+}
+@media(max-height:735px) and (max-width:900px){
+  .setup[data-step=depart] .setup-art{display:block;position:absolute;inset:0;margin:auto;width:min(92%,78dvh);height:fit-content}
+}
+@media(max-height:540px){
+  .setup[data-step=done] .setup-stage{padding-block:6px}
+  .finish-message h1{font-size:34px;margin:12px 0 6px}
+  .finish-seal{width:40px;height:40px}
+  .finish-seal svg{width:22px;height:22px}
+  .finish-action{width:220px;margin-top:16px}
+  .prism{height:58px}
+}
+@media(max-height:380px){
+  .finish-seal{width:32px;height:32px}
+  .finish-message h1{font-size:30px;margin:8px 0 2px}
+  .finish-action{margin-top:12px}
+  .prism{height:50px}
+}
+:root[data-reduced] .prism *,:root[data-reduced] .prism *::before,:root[data-reduced] .prism::before,:root[data-reduced] .prism::after{animation:none}
+@media(prefers-reduced-motion:reduce){
+  .prism *,.prism *::before,.prism::before,.prism::after{animation:none}
+}

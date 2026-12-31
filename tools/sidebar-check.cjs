@@ -38,6 +38,7 @@ async function check(){
   const errors=[]
   try{
     const p=await browser.newPage({viewport:{width:1536,height:960},deviceScaleFactor:1.5})
+    await require('./returning-user.cjs')(p)
     p.on('pageerror',e=>errors.push(e.message))
     p.setDefaultTimeout(4500)
     const base='http://127.0.0.1:9036'

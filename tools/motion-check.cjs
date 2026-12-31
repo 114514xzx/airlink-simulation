@@ -5,6 +5,7 @@ const assert=require('node:assert/strict')
 ;(async()=>{
  const b=await chromium.launch({channel:'msedge',headless:true})
  const p=await b.newPage({viewport:{width:1366,height:768},offline:true})
+ await require('./returning-user.cjs')(p)
  try{
    const errors=[]
    p.on('pageerror',e=>errors.push(e.message))

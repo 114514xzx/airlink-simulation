@@ -11,6 +11,7 @@ async function verify(){
   const errors=[]
   const setup=async options=>{
     const p=await browser.newPage({offline:true,viewport:{width:1366,height:768},...options})
+    await require('./returning-user.cjs')(p)
     p.on('pageerror',e=>errors.push(e.message))
     p.setDefaultTimeout(5500)
     await p.goto(url)

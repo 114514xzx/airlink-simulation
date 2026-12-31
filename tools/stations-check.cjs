@@ -11,6 +11,7 @@ async function verify(){
   const base='http://127.0.0.1:'+server.address().port
   const browser=await chromium.launch({channel:'msedge',headless:true})
   const page=await browser.newPage({viewport:{width:1366,height:768}})
+  await require('./returning-user.cjs')(page)
   page.setDefaultTimeout(6000)
   const errors=[]
   page.on('pageerror',e=>errors.push(e.name))

@@ -10,6 +10,7 @@ async function check(){
   const url='http://127.0.0.1:'+server.address().port
   const browser=await chromium.launch({channel:'msedge',headless:true})
   const page=await browser.newPage({viewport:{width:1440,height:900}})
+  await require('./returning-user.cjs')(page)
   const errors=[]
   page.on('pageerror',e=>errors.push(e.name))
   const state=await api('/api/settings',{})

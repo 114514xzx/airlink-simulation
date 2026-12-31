@@ -8,8 +8,9 @@ import {useReducedMotion} from 'motion/react'
 export function IconBtn({title,icon:Icon,...props}){
   return <Tooltip title={title}><Button type="text" aria-label={title} icon={<Icon key={title} size={19} initial={{opacity:.5,scale:.8}} animate={{opacity:1,scale:1}} transition={pop}/>} {...props}/></Tooltip>
 }
-function Brand({subtitle}){
-  return <div className="brand"><svg viewBox="0 0 48 40" aria-hidden="true"><defs><linearGradient id="wing" x2="1" y2="1"><stop stopColor="#7affdf"/><stop offset="1" stopColor="#16d6bb"/></linearGradient></defs><path fill="url(#wing)" d="M1 29 18 4h11L12 29zM14 35 35 4h11L25 35z"/><path fill="#ecfffc" d="M30 35 45 13l2 12-7 10z"/></svg><b>翼路智联</b><span>{subtitle||'车机协同仿真平台'}</span></div>
+export function Brand({subtitle}){
+  const id=React.useId()
+  return <div className="brand"><svg viewBox="0 0 48 40" aria-hidden="true"><defs><linearGradient id={id} className="wing" x2="1" y2="1"><stop stopColor="#7affdf"/><stop offset="1" stopColor="#16d6bb"/></linearGradient></defs><path fill={'url(#'+id+')'} d="M1 29 18 4h11L12 29zM14 35 35 4h11L25 35z"/><path fill="#ecfffc" d="M30 35 45 13l2 12-7 10z"/></svg><b>翼路智联</b><span>{subtitle||'车机协同仿真平台'}</span></div>
 }
 function Clock(){
   const [now,set]=useState(new Date())

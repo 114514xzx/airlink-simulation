@@ -10,6 +10,7 @@ async function check(){
   try{
     const desktop={width:1440,height:900}
     const p=await browser.newPage({viewport:desktop,offline:true})
+    await require('./returning-user.cjs')(p)
     const errors=[]
     p.on('pageerror',err=>errors.push(err.message))
     p.setDefaultTimeout(5500)

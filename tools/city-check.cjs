@@ -15,6 +15,7 @@ async function verify(){
   try{
     const errors=[]
     const page=await browser.newPage({viewport:{width:1366,height:768}})
+    await require('./returning-user.cjs')(page)
     page.setDefaultTimeout(10000)
     page.on('pageerror',e=>errors.push(e.name))
     const {defaultsCity,sites,hub,recommend}=await import('../src/cityNetwork.js')
@@ -225,6 +226,7 @@ async function verify(){
     await page.keyboard.press('Escape')
     for(const file of ['index.html','dist/index.html',...process.argv.slice(2).filter(name=>!name.startsWith('--'))]){
       const offline=await browser.newPage({offline:true,reducedMotion:'reduce',viewport:{width:1366,height:768}})
+      await require('./returning-user.cjs')(offline)
       offline.on('pageerror',e=>errors.push(e.name))
       await offline.goto(pathToFileURL(resolve(file)).href)
       await offline.locator('.city .van-pin').waitFor()

@@ -46,7 +46,7 @@ function offlineStreets(){
     if(k>1.7)for(const [n,q,a] of mapData.labels)text(n,q,a,11,'#798fa3')
   }
 }
-export function cityMap(el,canvas,live,markers,status){
+export function cityMap(el,canvas,live,markers,status,onReady){
   let map,lib,disposed=false,frame,dirty=true,follow=false,last=0,view,target,drag,project,background
   const space=el.parentElement.querySelector('.usable')
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
@@ -308,6 +308,8 @@ export function cityMap(el,canvas,live,markers,status){
       if(lift>6&&(!grouped||!d.slot))line([pt,{x:pt.x+dx,y:pt.y+dy}],ink+'c9',1.8,[2,3])
       place(d.id,d.xy,dy,grouped?.32+.68*spread:1,dx)
     }
+    // Enable the reveal only after drawing the map and placing its markers.
+    if(onReady){onReady();onReady=null}
   }
   init()
   return {fit,invalidate,follow(value){

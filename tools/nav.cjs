@@ -4,6 +4,7 @@ const path=require('node:path')
 ;(async()=>{
 const browser=await chromium.launch({channel:'chrome',headless:true})
 const page=await browser.newPage({viewport:{width:1366,height:768}})
+await require('./returning-user.cjs')(page)
 page.on('pageerror',e=>console.log(e))
 await page.goto(pathToFileURL(path.resolve("dist/index.html")).toString())
 await page.waitForTimeout(1100)

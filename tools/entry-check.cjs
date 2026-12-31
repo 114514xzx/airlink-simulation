@@ -13,6 +13,8 @@ async function verify(browser, file) {
     const url=pathToFileURL(resolve(file)).href
     for(const hash of ['#route','#local','']){
       await page.goto(url+hash)
+      if(hash==='#route')await page.locator('.setup-skip').click()
+      await page.locator('.city').waitFor()
       await page.reload()
       await page.locator('.city .van-pin').waitFor()
       assert.equal(await page.locator('.map-top button').count(),3)

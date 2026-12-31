@@ -7,6 +7,7 @@ const assert=require('node:assert/strict')
 async function verify(){
   const browser=await chromium.launch({channel:'msedge',headless:true})
   const page=await browser.newPage({offline:true,viewport:{width:1440,height:900},reducedMotion:'no-preference'})
+  await require('./returning-user.cjs')(page)
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   page.setDefaultTimeout(6000)
